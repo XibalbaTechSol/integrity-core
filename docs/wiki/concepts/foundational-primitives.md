@@ -1,11 +1,12 @@
 ---
 title: The Four Foundational Primitives
 created: 2026-07-30
-updated: 2026-08-29
+updated: 2026-09-05
 type: concept
 tags: [identity, metrics, compliance]
 confidence: high
 source_files:
+  - docs/SPEC.md
   - docs/archive/2026-08/primitive-set-coherence.md
   - docs/archive/2026-08/three-foundational-primitives.md
   - docs/archive/2026-08/thesis-extensions-formal.md
@@ -165,7 +166,9 @@ abandoned but not ended.
 
 ## Status of this page
 
-The four-primitive framing is **normative as of spec v0.4**
+The four-primitive framing was normative under the former v0.4 baseline
 ([`integrity-protocol-v0.4.md`](../../archive/2026-08/integrity-protocol-v0.4.md) §4), which
-supersedes the v0.3 PDF's six-item list. This page is the wiki-side statement of it; the spec
-is authoritative and the derivation lives in `docs/design/`.
+superseded the v0.3 PDF's six-item list at the time. It remains a useful conceptual model, not
+a current v1 count invariant: [`docs/SPEC.md`](../../SPEC.md) §3.4.1 explicitly makes the
+sovereign `PrimitiveSet` count non-normative and defines the enclosed enterprise profile
+separately. The historical derivation remains under `docs/archive/`.

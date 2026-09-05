@@ -17,12 +17,12 @@ gates registration), then [AIS](concepts/ais.md) (the trust score) and
 [Telemetry Ingestion Pipeline](concepts/telemetry-ingestion.md) (how
 agent behavior becomes that score).
 
-## Specification authority — 2026-08-29
+## Specification authority — 2026-09-05
 
-- [Integrity Protocol v0.4](../archive/2026-08/integrity-protocol-v0.4.md) is the accepted normative baseline.
-- [Integrity Protocol v0.5 proposed](../archive/2026-08/integrity-protocol-v0.5-proposed.md) is the new non-authoritative amendment under review.
-- [Whitepaper v3.2](../WHITEPAPER.md) is the current explanatory and non-normative whitepaper.
-- The v3.2 PDF is generated publication output from the archived v3.2 source; code, tests, and deployments are separate implementation evidence layers.
+- [Integrity Protocol v1](../SPEC.md) (`v1.0.0-draft`) is the sole current normative specification; [the authority manifest](../DOCUMENT_STATUS.yaml) is the machine-readable pointer.
+- [Integrity Protocol v0.4](../archive/2026-08/integrity-protocol-v0.4.md) is the former archived baseline.
+- [Integrity Protocol v0.5 proposed](../archive/2026-08/integrity-protocol-v0.5-proposed.md) is an archived proposal that was never accepted wholesale.
+- [Whitepaper v3.2](../WHITEPAPER.md) is current but informative. Its PDF is generated publication output; code, tests, and deployments are separate implementation evidence layers.
 
 ## Current cross-repository audit — 2026-08-25
 

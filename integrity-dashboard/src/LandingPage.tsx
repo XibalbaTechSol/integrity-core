@@ -447,11 +447,11 @@ export default function LandingPage() {
           <span style={{ display: 'inline-block', marginBottom: '1rem', color: 'var(--accent-color)', fontSize: '0.8rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase' }}>Protocol specification</span>
           <h2 style={{ fontSize: 'clamp(2rem, 5vw, 3rem)', marginBottom: '1rem' }}>Read the architecture behind verifiable agent integrity.</h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '1.1rem', lineHeight: 1.7, maxWidth: '720px', margin: '0 auto 2rem' }}>
-            The living v0.4 specification is maintained in the Integrity Wiki. The original comprehensive v0.3 design is also preserved as a browser-viewable PDF for historical reference.
+            The living Integrity Protocol v1 specification is maintained in the repository and summarized in the Integrity Wiki. The original comprehensive v0.3 design is preserved as a browser-viewable PDF for historical reference.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '1rem' }}>
             <Link to="/wiki" className="button primary" style={{ padding: '0.9rem 1.4rem', textDecoration: 'none' }}>
-              Read current v0.4 in the Wiki
+              Read current v1 in the Wiki
             </Link>
             <a href="/integrity-protocol-specification-v0.3.pdf" target="_blank" rel="noopener noreferrer" className="button secondary" style={{ padding: '0.9rem 1.4rem', textDecoration: 'none' }}>
               View archived v0.3 PDF
@@ -460,7 +460,7 @@ export default function LandingPage() {
               Download PDF
             </a>
           </div>
-          <p style={{ margin: '1.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>v0.4 is normative · PDF archive is v0.3</p>
+          <p style={{ margin: '1.25rem 0 0', color: 'var(--text-secondary)', fontSize: '0.82rem' }}>v1.0.0-draft is normative · PDF archive is v0.3</p>
         </motion.div>
       </section>
 

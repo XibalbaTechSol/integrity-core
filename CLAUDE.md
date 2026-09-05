@@ -46,12 +46,13 @@ background agents to close test gaps with real tests, not placeholders). Read
 the pinned toolchain/contract source of truth (forge/anvil 1.7.1, cargo/rustc 1.96.0, nargo
 1.0.0-beta.22, bb 5.0.0-nightly, opa 1.18.2, node/npm 22.x/10.x, python/uv 3.12/0.11).
 
-Specification authority is layered: `docs/archive/2026-08/integrity-protocol-v0.4.md` is the accepted
-normative baseline; `docs/archive/2026-08/integrity-protocol-v0.5-proposed.md` is the new non-authoritative
-amendment under clause-level review; and `docs/archive/2026-08/integrity-protocol-v3.2.md` is the current
-explanatory, non-normative whitepaper. The v3.2 PDF is generated output. Never implement or
-claim a v0.5/v3.2 surface solely because the whitepaper describes it; check the proposal's
-status, `docs/INTERFACE_CONTRACT.md` §16, `PRODUCTION_GAPS.md`, source, tests, and deployment.
+Specification authority is explicit: `docs/SPEC.md` (`v1.0.0-draft`) is the sole current
+normative specification, and `docs/DOCUMENT_STATUS.yaml` is the machine-readable authority
+manifest. `docs/WHITEPAPER.md` (v3.2) is current but informative. Documents under
+`docs/archive/`, including v0.4 and v0.5-proposed, are historical and must not be implemented
+from directly. The v3.2 PDF is generated output. Check `docs/SPEC.md`,
+`docs/INTERFACE_CONTRACT.md`, `PRODUCTION_GAPS.md`, source, tests, and deployment before
+claiming a surface exists.
 
 ## Common commands
 
@@ -154,8 +155,11 @@ instrument — and generalizing it is what closes the client-supplied `covered_e
 hole. Termination (how an agent's standing ends) is formalized but deliberately unadopted: it
 needs registry mutability, the same question the upgradeability decision faces.
 
-Normative in `docs/archive/2026-08/integrity-protocol-v0.4.md` §4 (supersedes the v0.3 PDF). Wiki statement:
-`docs/wiki/concepts/foundational-primitives.md`; derivation: `docs/archive/2026-08/primitive-set-coherence.md`.
+Historical framing: `docs/archive/2026-08/integrity-protocol-v0.4.md` §4 (which superseded
+the v0.3 PDF at the time). Current protocol requirements come only from `docs/SPEC.md`, whose
+v1 account profiles do not make this conceptual count normative. Wiki statement:
+`docs/wiki/concepts/foundational-primitives.md`; historical derivation:
+`docs/archive/2026-08/primitive-set-coherence.md`.
 
 ### Persistent memory (primitive #1) — it gates registration
 

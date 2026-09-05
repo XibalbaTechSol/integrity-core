@@ -2,13 +2,14 @@
 title: Repository Implementation Plans
 acronyms: [AIS, BCC, DID, MVP]
 created: 2026-08-06
-updated: 2026-08-29
+updated: 2026-09-05
 type: architecture
 tags: [infrastructure, planning, roadmap, documentation]
 confidence: high
 source_files:
   - docs/IMPLEMENTATION_PLAN.md
   - docs/SPEC.md
+  - docs/DOCUMENT_STATUS.yaml
   - README.md
   - docs/INTERFACE_CONTRACT.md
   - docs/archive/2026-08/integrity-protocol-v0.4.md
@@ -78,7 +79,7 @@ integrity-core remains the protocol authority. Shield and graph memory do not be
 
 **Role:** Protocol trust backend: contracts, SDK, CLI, BCC middleware, Oracle/AIS, user API, dashboard, ZKP, canonical wiki, and protocol specs.
 
-**Specification authority:** `docs/archive/2026-08/integrity-protocol-v0.4.md` is accepted normative authority. `docs/archive/2026-08/integrity-protocol-v0.5-proposed.md` is a proposed, non-authoritative delta. `docs/WHITEPAPER.md` is the current v3.2 explanatory/non-normative whitepaper. Current implementation evidence is maintained by `README.md`, `SPECIFICATION.md`, `PRODUCTION_GAPS.md`, `docs/INTERFACE_CONTRACT.md`, `docs/MAINNET_READINESS.md`, and `docs/wiki/`.
+**Specification authority:** `docs/SPEC.md` (`v1.0.0-draft`) is the sole current normative specification, and `docs/DOCUMENT_STATUS.yaml` is the machine-readable authority manifest. `docs/WHITEPAPER.md` is the current v3.2 informative whitepaper. Archived v0.4 and v0.5-proposed documents are historical only. Current implementation evidence is maintained by `README.md`, `PRODUCTION_GAPS.md`, `docs/INTERFACE_CONTRACT.md`, `docs/MAINNET_READINESS.md`, source, tests, deployments, and `docs/wiki/`.
 
 **Audit checkpoint (2026-08-17):** Phase 0 is locally complete. The Foundry suite passes 209/209; `IntegrityIdentityReadV1` passes its 10 focused tests; the local generated verifier has real-proof negative-control coverage; and package Continuous Integration includes dashboard build/lint rather than a nonexistent unit-test script. Base Sepolia still lacks the identity facade and retains the older fail-closed verifier, so source capability is not deployed capability.
 
@@ -89,7 +90,7 @@ integrity-core remains the protocol authority. Shield and graph memory do not be
 - [x] Solidity primitive suite, factory, and per-agent primitive contracts exist.
 - [x] Integrity Health, SmartBAA, ComplianceGate, Oracle/AIS, telemetry, BCC, SDK, CLI, user API, and ZKP packages exist.
 - [x] Canonical wiki exists and feeds downstream MVP/GitHub wiki projections.
-- [x] Protocol spec v0.4 is version-controlled Markdown and supersedes the archived v0.3 PDF.
+- [x] Protocol spec v1 is version-controlled at `docs/SPEC.md`; the authority manifest and living documentation pointers agree that archived protocol documents are historical only.
 - [x] Phase 0 `IntegrityIdentityReadV1` is implemented locally, fails inconsistent mappings closed, preserves registry/AIS authority separation, and requires no agent migration.
 - [x] Whitepaper v3.2 and the proposed v0.5 delta are published with explicit explanatory/proposed authority labels.
 - [x] Future genesis and incremental deployment serialization preserve the optional identity singleton.

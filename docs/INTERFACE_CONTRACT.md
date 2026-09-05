@@ -6,11 +6,12 @@ Repo documentation precedence is:
 
 1. `README.md` defines repo-level ownership, current package status, and source-of-truth pointers.
 2. This file defines internal schemas, ports, env vars, service boundaries, and cross-package call conventions inside integrity-core.
-3. `docs/archive/2026-08/integrity-protocol-v0.4.md` is the accepted normative protocol;
-   `docs/archive/2026-08/integrity-protocol-v0.5-proposed.md` is a non-authoritative review candidate;
-   `docs/WHITEPAPER.md` (v3.2) is the current explanatory, non-normative whitepaper; and
-   the remaining `spec/` subtrees define externally-supported wire surfaces. A generated
-   PDF is publication output, not an interface contract.
+3. `docs/SPEC.md` (`v1.0.0-draft`) is the sole current normative protocol specification,
+   with `docs/DOCUMENT_STATUS.yaml` as its machine-readable authority pointer;
+   `docs/WHITEPAPER.md` (v3.2) is current but informative; archived v0.4 and v0.5-proposed
+   documents are historical only; and the remaining `spec/` subtrees define
+   externally-supported wire surfaces. A generated PDF is publication output, not an
+   interface contract.
 4. `docs/wiki/` is the compiled long-term knowledge layer generated out to the GitHub Wiki and `integrity-dashboard/`'s browser wiki.
 
 Scope: this rewrite covers **six protocol core packages**:
@@ -1368,11 +1369,12 @@ states this as a real, visible gap rather than fabricating live pool data.
 
 ## 15. Financial action, session integrity & Xibalba Shield wire-format additions (2026-08-01)
 
-Normative source: [`integrity-protocol-v0.4.md`](archive/2026-08/integrity-protocol-v0.4.md) §21–§22
-and [`spec/xibalba-shield-v1.md`](../spec/xibalba-shield-v1.md). Everything in this section is
-`[PLANNED]` — no package implements any of it yet. Recorded here because these are exactly the
-kind of cross-package schema facts this document exists to pin *before* two packages drift into
-incompatible guesses about a shared shape, per this file's own purpose.
+Historical design source: [`integrity-protocol-v0.4.md`](archive/2026-08/integrity-protocol-v0.4.md)
+§21–§22. The protocol-facing Shield surface is
+[`spec/xibalba-shield-v1.md`](../spec/xibalba-shield-v1.md). Everything in this section is
+`[PLANNED]` and non-normative unless independently incorporated into `docs/SPEC.md`; no package
+implements any of it yet. It remains here as internal coordination data so two packages do not
+drift into incompatible guesses about a shared shape.
 
 ### 15.1 `intent_type` namespace extensions (extends §4.2's BCC Commitment)
 

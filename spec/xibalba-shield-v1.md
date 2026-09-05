@@ -3,10 +3,11 @@
 **Version 1.0** · Device & Network Security · Agentic Guardrails · Integrity-Backed Evidence
 Xibalba Solutions — a Trust Layer consumer, not a trust layer of its own
 
-Companion to [`integrity-protocol-v0.4.md`](../docs/archive/2026-08/integrity-protocol-v0.4.md) §14. That document
-is normative for Integrity Protocol; this document is normative for **Xibalba Shield**, a
-separate product that consumes Integrity Protocol as its evidence and trust substrate (§14.1 of
-the protocol spec explains why they are separate repositories).
+Historical companion to the former v0.4 baseline's
+[`integrity-protocol-v0.4.md`](../docs/archive/2026-08/integrity-protocol-v0.4.md) §14. Current
+Integrity Protocol requirements come only from [`docs/SPEC.md`](../docs/SPEC.md). This document
+is normative for **Xibalba Shield**, a separate product that consumes Integrity Protocol as its
+evidence and trust substrate.
 
 > **Specification status:** protocol-facing companion specification. The Shield repository now owns
 > the comprehensive product and implementation specification at SPECIFICATION.md; its README is

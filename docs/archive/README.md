@@ -2,9 +2,10 @@
 
 **Do not implement from these files.** Historical material archived during the Integrity Protocol v1 freeze (2026-08).
 
-Normative sources are:
-- `docs/SPEC.md` — protocol specification
-- `docs/WHITEPAPER.md` — narrative documentation
-- `docs/CONTROLS_MATRIX.md` — auditor controls and evidence map
+Current living documents are:
+- `docs/SPEC.md` — sole normative protocol specification
+- `docs/DOCUMENT_STATUS.yaml` — machine-readable authority manifest
+- `docs/WHITEPAPER.md` — informative narrative documentation
+- `docs/CONTROLS_MATRIX.md` — informative auditor controls and evidence map
 
 Archived folders are organized by date; files within are not rewritten after archival.

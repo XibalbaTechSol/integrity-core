@@ -13,14 +13,15 @@ people outside this repo.
 
 ## The design specification
 
-[`integrity-protocol-v0.4.md`](../docs/archive/2026-08/integrity-protocol-v0.4.md) is the **active normative design
-specification** — foundational primitives, AIS, memory, authority, interop. It supersedes
-`Integrity_Protocol_Specification_v0.3.pdf`.
+[`docs/SPEC.md`](../docs/SPEC.md) (`v1.0.0-draft`) is the **sole current normative design
+specification** — foundational primitives, Agent Integrity Score (AIS), memory, authority,
+interoperability, status tags, and file authority. The machine-readable pointer is
+[`docs/DOCUMENT_STATUS.yaml`](../docs/DOCUMENT_STATUS.yaml).
 
-[`integrity-protocol-v0.5-proposed.md`](../docs/archive/2026-08/integrity-protocol-v0.5-proposed.md) is the **new proposed,
-not-yet-accepted normative amendment** derived from the v3.2 whitepaper. It does not replace
-v0.4 until each clause is reviewed, accepted or rejected, implemented where applicable, and
-recorded in the interface contract, production-gap register, tests, and wiki log.
+[`integrity-protocol-v0.4.md`](../docs/archive/2026-08/integrity-protocol-v0.4.md) is the former
+archived baseline. [`integrity-protocol-v0.5-proposed.md`](../docs/archive/2026-08/integrity-protocol-v0.5-proposed.md)
+is an archived proposal that was never accepted wholesale. A concept from either historical
+document is current only if `docs/SPEC.md` independently states it.
 
 [`WHITEPAPER.md`](../docs/WHITEPAPER.md) (v3.2) is the current
 **non-normative explanatory whitepaper**. It may explain and motivate the proposal, but it
@@ -29,8 +30,9 @@ is a generated release artifact, not a source of truth. The archived v3.1 and v3
 
 | Layer | Current document | Authority |
 |---|---|---|
-| Accepted normative specification | `docs/archive/2026-08/integrity-protocol-v0.4.md` | Active requirements |
-| Proposed normative amendment | `docs/archive/2026-08/integrity-protocol-v0.5-proposed.md` | Review candidate only |
+| Normative specification | `docs/SPEC.md` (`v1.0.0-draft`) | Sole current requirements |
+| Former normative baseline | `docs/archive/2026-08/integrity-protocol-v0.4.md` | Historical only |
+| Never-accepted proposal | `docs/archive/2026-08/integrity-protocol-v0.5-proposed.md` | Historical only |
 | Explanatory whitepaper | `docs/WHITEPAPER.md` (v3.2) | Current non-normative rationale and roadmap |
 | Compiled publication | `Integrity_Protocol_Whitepaper_v3.2.pdf` | Generated artifact only |
 
