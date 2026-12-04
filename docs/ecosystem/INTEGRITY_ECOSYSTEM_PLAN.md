@@ -131,6 +131,7 @@ The SDK defines these contracts once:
 - **C5 Hook:** runner to local Shield gate if present, otherwise BCC.
 - **C6 Memory provider:** genesis, append-only provenance metadata, encrypted content, and nonce-based spot-checks.
 - **C7 Data boundary:** customer content remains inside the customer environment unless explicitly classified as permitted metadata.
+- **C12 Modular cryptographic agility:** signer public keys use self-describing multicodec multibase (`ed25519` default, `ed448`, NIST FIPS 204 `ml-dsa-44`/`65`/`87`, and domain-separated composite `hybrid-ed25519-ml-dsa-65`), eliminating fixed 32B/64B wire lock-in and algorithm-downgrade vectors while preserving v1 Ed25519 DID hashes (`ADR-0003`).
 The following are optional annotation extensions, versioned separately from the core contracts:
 
 - **C8 DecisionEnvelope:** a typed Jev annotation records provider/model, rubric, result, probability/confidence, usage, latency, redaction status, and the observable event it annotates. It is a signal, never an authorization. A probability is reported as provider output, not as a calibrated truth claim.
@@ -1027,6 +1028,16 @@ Registration rejects forged or replayed attestations, non-canonical accounts, mi
 
 Add a shared ReputationRegistry, integrity contracts claim for ERC-173 recognition, and an authoritative pinned packHash used by BCC and pushed to Shield.
 
+## C2a. Modular crypto-agility and post-quantum readiness — S
+
+Decouple identity, packs, receipts, BCC commitments, Oracle verification, and on-chain registration from hardcoded classical `Ed25519` key/signature lengths (`docs/adr/ADR-0003-modular-crypto-agility.md`):
+
+- Ship `integrity_sdk.crypto.suites` (`ed25519`, `ed448`, NIST FIPS 204 `ml-dsa-44`/`65`/`87` via native OpenSSL 3.5+ `cryptography`, and domain-separated composite `hybrid-ed25519-ml-dsa-65`).
+- Enforce suite recovery strictly from trusted/DID-committed multicodec public keys (zero caller-chosen algorithm downgrade surface) and bind hybrid signatures to `integrity.hybrid.ed25519-mldsa65.v1` to prevent signature stripping.
+- Add pure-Rust NIST FIPS 204 (`fips204`) multi-suite verification and v2 modular off-chain registration (`pubkey_multibase`) in `integrity-oracle`, verified against Python golden vectors.
+- Deploy `ISignatureVerifier.sol`, `CryptoSuiteRegistry.sol` (with $O(1)$ `deprecateSuite` emergency circuit-breaker), and `AgentRegistry.registerModular` while keeping v1 `Ed25519` DIDs and ABIs 100% backward-compatible.
+- Propagate suite-agile pack/advisory signing and provenance diagnostics into `xibalba-shield` and `super-cortex`.
+
 ## C3. Verified memory requirement — M
 
 Cortex provides store-wide append-only provenance metadata, encrypted content at rest, spot_check(root, index, nonce) returning H(nonce||content) plus proof, a provable root suitable for anchoring, hard purge of content/FTS/blobs/embeddings/replicas/keys within the declared retention boundary, a PHI-redaction hook, and pack-driven retention.
@@ -1088,6 +1099,7 @@ The plan is complete only when:
 | Gate commoditization | Compete on anchored, independently verifiable evidence and regulation packs. |
 | Regulated buyers distrust anchoring | Anchor roots and checkpoints only; document this in DATA.md. |
 | Signature-format changes | Re-sign and bump schema; verifier accepts v1 during a defined transition window. |
+| Cryptographic panic / PQC transition | Modular `SignatureSuite` registry (`ed25519`, NIST FIPS 204 `ml-dsa-65`, composite `hybrid-ed25519-ml-dsa-65`) + on-chain `CryptoSuiteRegistry` circuit-breaker (`ADR-0003`). |
 | Pack evaluator drift | Shared compiler, pack hash, decision vectors, and deny-on-disagreement. |
 | Memory purge ambiguity | Separate immutable provenance from purgeable encrypted content and keys. |
 | Jev/provider drift | Pin model and rubric versions, record provider mode, maintain labeled decision vectors, recalibrate thresholds, and never transfer thresholds between hosted and compatible-local providers without validation. |

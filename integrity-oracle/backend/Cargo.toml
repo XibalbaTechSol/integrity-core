@@ -33,6 +33,9 @@ uuid = { version = "1", features = ["v4", "serde"] }
 # --- crypto ---
 # Ed25519 signature verification for DID-based agent telemetry signing (§4.1/§4.2).
 ed25519-dalek = { version = "2", features = ["rand_core"] }
+# NIST FIPS 204 ML-DSA-44/65/87 post-quantum signature verification + hybrid Ed25519+ML-DSA-65 (§3.8)
+# via AWS-LC (`aws-lc-rs`, already in the workspace dependency graph).
+aws-lc-rs = { version = "1.17.1", default-features = false, features = ["aws-lc-sys", "alloc", "unstable"] }
 # secp256k1 recovery for EIP-191 ("personal_sign") signature verification, used when
 # an agent is registered with an Ethereum address rather than (or in addition to) an
 # Ed25519 DID key.

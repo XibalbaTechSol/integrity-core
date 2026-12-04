@@ -1,1 +1,53 @@
-"""Crypto utilities for integrity_sdk."""
+"""Crypto utilities and modular signature suites for `integrity_sdk`."""
+
+from __future__ import annotations
+
+from .suites import (
+    DEFAULT_SUITE_ID,
+    ED25519_SUITE,
+    ED448_SUITE,
+    HYBRID_ED25519_ML_DSA_65_SUITE,
+    HYBRID_SUITE_ID,
+    HYBRID_TRANSCRIPT_DOMAIN,
+    ML_DSA_44_SUITE,
+    ML_DSA_65_SUITE,
+    ML_DSA_87_SUITE,
+    SUITE_REGISTRY,
+    SignatureSuite,
+    SuiteSpec,
+    UnsupportedSuiteError,
+    compute_did_fingerprint,
+    decode_multibase_pubkey,
+    encode_multibase_pubkey,
+    get_suite,
+    get_suite_by_alg_id,
+    list_suites,
+    load_private_key_from_pem,
+    suite_for_private_key,
+    verify_with_multibase,
+)
+
+__all__ = [
+    "DEFAULT_SUITE_ID",
+    "ED25519_SUITE",
+    "ED448_SUITE",
+    "HYBRID_ED25519_ML_DSA_65_SUITE",
+    "HYBRID_SUITE_ID",
+    "HYBRID_TRANSCRIPT_DOMAIN",
+    "ML_DSA_44_SUITE",
+    "ML_DSA_65_SUITE",
+    "ML_DSA_87_SUITE",
+    "SUITE_REGISTRY",
+    "SignatureSuite",
+    "SuiteSpec",
+    "UnsupportedSuiteError",
+    "compute_did_fingerprint",
+    "decode_multibase_pubkey",
+    "encode_multibase_pubkey",
+    "get_suite",
+    "get_suite_by_alg_id",
+    "list_suites",
+    "load_private_key_from_pem",
+    "suite_for_private_key",
+    "verify_with_multibase",
+]

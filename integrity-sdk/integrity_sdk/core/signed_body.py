@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Mapping
 
+from ..crypto.suites import DEFAULT_SUITE_ID, verify_with_multibase
 from ..did import Keypair, verify_signature
 from .jcs import canonical_bytes
 
@@ -30,8 +31,14 @@ def sign_body(keypair: Keypair, body: Mapping[str, Any]) -> Dict[str, Any]:
     return {**body, SIGNATURE_FIELD: "0x" + keypair.sign(canonical_bytes(dict(body))).hex()}
 
 
-def verify_body(public_key: bytes, payload: Mapping[str, Any]) -> bool:
-    """Check a signed body the way the oracle does; False on any malformation."""
+def verify_body(
+    public_key: bytes | str,
+    payload: Mapping[str, Any],
+    *,
+    suite: str = DEFAULT_SUITE_ID,
+) -> bool:
+    """Check a signed body against raw `public_key` bytes (with `suite`) or a self-describing
+    multibase public key string (`z...`); False on any malformation."""
     signature = payload.get(SIGNATURE_FIELD)
     if not isinstance(signature, str) or not signature.startswith("0x"):
         return False
@@ -40,4 +47,7 @@ def verify_body(public_key: bytes, payload: Mapping[str, Any]) -> bool:
     except ValueError:
         return False
     body = {key: value for key, value in payload.items() if key != SIGNATURE_FIELD}
-    return len(raw) == 64 and verify_signature(public_key, canonical_bytes(body), raw)
+    message = canonical_bytes(body)
+    if isinstance(public_key, str):
+        return verify_with_multibase(public_key, message, raw)
+    return verify_signature(public_key, message, raw, suite=suite)

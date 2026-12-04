@@ -10,6 +10,7 @@
 
 pub mod eip191;
 pub mod ed25519;
+pub mod suites;
 
 use serde_json::Value;
 
@@ -43,20 +44,17 @@ pub enum VerifyError {
     NoVerificationMethod,
     #[error("ed25519 verification error: {0}")]
     Ed25519(#[from] ed25519::Ed25519Error),
+    #[error("modular suite verification error: {0}")]
+    Suite(#[from] suites::SuiteError),
     #[error("eip191 verification error: {0}")]
     Eip191(#[from] eip191::Eip191Error),
 }
 
 /// Verifies `signature_hex` over `message` against whichever verification
-/// method(s) the agent is actually registered with. Tries Ed25519 first (the
-/// protocol's primary DID-based scheme), then EIP-191, and only succeeds if at
-/// least one registered method validates — this is a deliberate OR, not a
-/// fallback-on-failure: an agent registered with both a DID key and an eth
-/// address can sign with either.
-///
-/// Replaces the old prototype's `verify_agent_signature`, whose entire bypass —
-/// skip verification if `agent_id.starts_with("agent_")` — has no analog here:
-/// there is no code path that returns "verified" without checking a real signature.
+/// method(s) the agent is actually registered with. Dispatches modular DID suites
+/// (`ed25519`, NIST FIPS 204 `ml-dsa-44`/`ml-dsa-65`/`ml-dsa-87`, and composite
+/// `hybrid-ed25519-ml-dsa-65`) directly from the stored `ed25519_pubkey_hex` BYTEA,
+/// then EIP-191, and only succeeds if at least one registered method validates.
 pub fn verify_agent_signature(
     message: &[u8],
     signature_hex: &str,
@@ -67,7 +65,12 @@ pub fn verify_agent_signature(
     }
 
     if let Some(pubkey) = methods.ed25519_pubkey_hex {
-        if ed25519::verify_ed25519_signature(message, signature_hex, pubkey)? {
+        let stripped = pubkey.strip_prefix("0x").unwrap_or(pubkey);
+        if stripped.len() == 64 {
+            if ed25519::verify_ed25519_signature(message, signature_hex, pubkey)? {
+                return Ok(true);
+            }
+        } else if suites::verify_stored_pubkey_hex(message, signature_hex, pubkey)? {
             return Ok(true);
         }
     }

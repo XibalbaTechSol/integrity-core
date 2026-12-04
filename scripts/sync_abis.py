@@ -109,6 +109,7 @@ CONTRACTS = [
     ("TrustConfig", "TrustConfig"),
     ("StakeVault", "StakeVault"),
     ("AISRegistry", "AISRegistry"),
+    ("CryptoSuiteRegistry", "CryptoSuiteRegistry"),
 ]
 
 

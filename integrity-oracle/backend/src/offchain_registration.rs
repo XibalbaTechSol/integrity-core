@@ -27,9 +27,14 @@
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use crate::crypto::{canonical_json_bytes, ed25519::verify_ed25519_signature};
+use crate::crypto::{
+    canonical_json_bytes,
+    ed25519::verify_ed25519_signature,
+    suites::{compute_did_fingerprint, decode_multibase_pubkey, verify_raw, SuiteKind},
+};
 
 pub const DOMAIN: &str = "integrity.agent.register.offchain.v1";
+pub const MODULAR_DOMAIN: &str = "integrity.agent.register.offchain.v2";
 pub const DID_PREFIX: &str = "did:integrity:";
 /// Accepted clock skew, either direction. Five minutes matches common signed-request
 /// practice and tolerates an unsynchronised laptop clock.
@@ -67,6 +72,59 @@ pub fn signing_message(did: &str, pubkey_hex: &str, timestamp: i64) -> Vec<u8> {
         "ed25519_pubkey_hex": normalize_hex(pubkey_hex),
         "timestamp": timestamp,
     }))
+}
+
+/// The exact bytes a modular-suite client signs (`pubkey_multibase` under v2 domain).
+pub fn modular_signing_message(did: &str, pubkey_multibase: &str, timestamp: i64) -> Vec<u8> {
+    canonical_json_bytes(&json!({
+        "did": did,
+        "domain": MODULAR_DOMAIN,
+        "pubkey_multibase": pubkey_multibase,
+        "timestamp": timestamp,
+    }))
+}
+
+/// Verifies a modular-suite off-chain registration proof (`ml-dsa-44`/`65`/`87`,
+/// `hybrid-ed25519-ml-dsa-65`, or `ed25519` multibase) and returns the bytes to persist
+/// in `agents.ed25519_pubkey` (32 raw bytes for Ed25519; multicodec-prefixed bytes for PQC/hybrid).
+pub fn verify_modular_proof(
+    did: &str,
+    pubkey_multibase: &str,
+    timestamp: i64,
+    signature_hex: &str,
+    now: i64,
+) -> Result<Vec<u8>, ProofError> {
+    let fingerprint = did.strip_prefix(DID_PREFIX).ok_or(ProofError::MalformedDid)?;
+    if fingerprint.len() != 64
+        || !fingerprint.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return Err(ProofError::MalformedDid);
+    }
+
+    let (suite, multicodec_prefixed, raw_pubkey) =
+        decode_multibase_pubkey(pubkey_multibase).map_err(|_| ProofError::MalformedPubkey)?;
+    let expected_fp = compute_did_fingerprint(suite, &raw_pubkey).map_err(|_| ProofError::MalformedPubkey)?;
+    if expected_fp != fingerprint {
+        return Err(ProofError::DidKeyMismatch);
+    }
+
+    if (now - timestamp).abs() > MAX_SKEW_SECS {
+        return Err(ProofError::Stale);
+    }
+
+    let sig_norm = normalize_hex(signature_hex);
+    let sig_bytes = hex::decode(&sig_norm).map_err(|_| ProofError::MalformedSignature)?;
+    let message = modular_signing_message(did, pubkey_multibase, timestamp);
+    match verify_raw(suite, &raw_pubkey, &message, &sig_bytes) {
+        Ok(true) => Ok(if suite == SuiteKind::Ed25519 {
+            raw_pubkey
+        } else {
+            multicodec_prefixed
+        }),
+        Ok(false) => Err(ProofError::BadSignature),
+        Err(crate::crypto::suites::SuiteError::MalformedPublicKey { .. }) => Err(ProofError::MalformedPubkey),
+        Err(_) => Err(ProofError::MalformedSignature),
+    }
 }
 
 /// Verifies an off-chain registration proof and returns the raw pubkey bytes to store.
@@ -214,5 +272,28 @@ mod tests {
         ));
         // Pin the concrete key so the Python test can assert the same bytes.
         assert_eq!(pk, GOLDEN_PUBKEY_SEED7_HEX);
+    }
+
+    #[test]
+    fn verifies_python_modular_pqc_and_hybrid_offchain_registration_vectors() {
+        let doc: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/modular_crypto_vectors.json")).unwrap();
+        for (suite_name, entry) in doc["suites"].as_object().unwrap() {
+            let did = entry["did"].as_str().unwrap();
+            let mb = entry["public_key_multibase"].as_str().unwrap();
+            let ts = entry["offchain_reg_timestamp"].as_i64().unwrap();
+            let sig = entry["offchain_reg_signature_hex"].as_str().unwrap();
+            let stored = verify_modular_proof(did, mb, ts, sig, ts).unwrap_or_else(|e| {
+                panic!("modular offchain registration failed for {suite_name}: {e:?}")
+            });
+            if suite_name == "ed25519" {
+                assert_eq!(stored.len(), 32);
+            } else {
+                assert!(stored.len() > 34);
+            }
+            // Mismatched DID must fail with DidKeyMismatch
+            let wrong_did = format!("{DID_PREFIX}{}", "0".repeat(64));
+            assert_eq!(verify_modular_proof(&wrong_did, mb, ts, sig, ts), Err(ProofError::DidKeyMismatch));
+        }
     }
 }

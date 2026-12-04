@@ -1,38 +1,40 @@
-"""Ed25519 helpers shared by packs, receipts and checkpoints.
+"""Modular multibase signature helpers shared by packs, receipts and checkpoints.
 
 Signer identities are multibase public keys (`z` + base58btc of the
-multicodec-tagged Ed25519 key), the same form DID documents use, so a key can
-be compared, pinned in configuration and printed without ambiguity.
+multicodec-tagged public key across registered suites: Ed25519, Ed448, NIST FIPS
+204 ML-DSA-44/65/87, and composite `hybrid-ed25519-ml-dsa-65`), the same form
+DID documents use, so a key can be compared, pinned in configuration and
+verified without out-of-band algorithm hints or downgrade risk.
 """
 
 from __future__ import annotations
 
-from typing import Collection
+from typing import Collection, Tuple
 
-import base58
+from ..crypto.suites import SignatureSuite, decode_multibase_pubkey, verify_with_multibase
 
-from ..did import _MULTICODEC_ED25519_PUB, verify_signature
+
+def decode_signer_multibase(value: str) -> Tuple[SignatureSuite, bytes]:
+    """Decode a multibase public key into `(suite, raw_pubkey_bytes)`; raises `ValueError` on malformation."""
+    return decode_multibase_pubkey(value)
 
 
 def public_key_from_multibase(value: str) -> bytes:
-    """Decode a multibase Ed25519 public key; raises ValueError when it is not one."""
-    if not isinstance(value, str) or not value.startswith("z"):
-        raise ValueError("expected a base58btc multibase string starting with 'z'")
-    raw = base58.b58decode(value[1:])
-    if len(raw) != 34 or raw[:2] != _MULTICODEC_ED25519_PUB:
-        raise ValueError("not a multicodec Ed25519 public key")
-    return raw[2:]
+    """Decode a multibase public key into raw key bytes; raises `ValueError` when malformed."""
+    _, raw_key = decode_multibase_pubkey(value)
+    return raw_key
 
 
 def signer_matches(signer_key: str, trusted: Collection[str]) -> bool:
-    """Whether `signer_key` is one of the trusted keys (compared as decoded key bytes)."""
+    """Whether `signer_key` is one of the trusted keys (compared as `(suite_id, raw_key_bytes)`)."""
     try:
-        wanted = public_key_from_multibase(signer_key)
+        wanted_suite, wanted_bytes = decode_multibase_pubkey(signer_key)
     except ValueError:
         return False
     for candidate in trusted:
         try:
-            if public_key_from_multibase(candidate) == wanted:
+            cand_suite, cand_bytes = decode_multibase_pubkey(candidate)
+            if cand_suite.suite_id == wanted_suite.suite_id and cand_bytes == wanted_bytes:
                 return True
         except ValueError:
             continue
@@ -40,12 +42,11 @@ def signer_matches(signer_key: str, trusted: Collection[str]) -> bool:
 
 
 def verify_multibase_signature(signer_key: str, message: bytes, signature_hex: str) -> bool:
-    """Verify a hex Ed25519 signature against a multibase public key; False on any malformation."""
+    """Verify a hex signature against a multibase public key using its encoded suite; False on any malformation."""
+    if not isinstance(signature_hex, str):
+        return False
     try:
-        public_key = public_key_from_multibase(signer_key)
-        signature = bytes.fromhex(signature_hex)
+        signature = bytes.fromhex(signature_hex.removeprefix("0x"))
     except (ValueError, TypeError):
         return False
-    if len(signature) != 64:
-        return False
-    return verify_signature(public_key, message, signature)
+    return verify_with_multibase(signer_key, message, signature)

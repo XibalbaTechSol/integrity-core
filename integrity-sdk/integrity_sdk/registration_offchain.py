@@ -15,6 +15,7 @@ from integrity_sdk.core.jcs import canonical_bytes
 from integrity_sdk.did import Keypair, fingerprint_for_pubkey
 
 DOMAIN = "integrity.agent.register.offchain.v1"
+MODULAR_DOMAIN = "integrity.agent.register.offchain.v2"
 _DID_PREFIX = "did:integrity:"
 
 
@@ -51,6 +52,15 @@ def signing_message(did: str, pubkey_hex: str, timestamp: int) -> bytes:
     })
 
 
+def modular_signing_message(did: str, pubkey_multibase: str, timestamp: int) -> bytes:
+    return canonical_bytes({
+        "did": did,
+        "domain": MODULAR_DOMAIN,
+        "pubkey_multibase": pubkey_multibase,
+        "timestamp": timestamp,
+    })
+
+
 def register_offchain(
     oracle_url: str,
     did: str,
@@ -62,16 +72,26 @@ def register_offchain(
     now: int | None = None,
 ) -> OffchainRegistration:
     pubkey = keypair.public_bytes()
-    if did != _DID_PREFIX + fingerprint_for_pubkey(pubkey):
+    suite_id = getattr(keypair, "suite_id", "ed25519")
+    if did != _DID_PREFIX + fingerprint_for_pubkey(pubkey, suite=suite_id):
         raise ValueError("did does not match the keypair's public key")
-    pubkey_hex = pubkey.hex()
     timestamp = int(time.time()) if now is None else now
-    body: dict = {
-        "did": did,
-        "ed25519_pubkey_hex": pubkey_hex,
-        "timestamp": timestamp,
-        "signature": keypair.sign(signing_message(did, pubkey_hex, timestamp)).hex(),
-    }
+    if suite_id == "ed25519":
+        pubkey_hex = pubkey.hex()
+        body: dict = {
+            "did": did,
+            "ed25519_pubkey_hex": pubkey_hex,
+            "timestamp": timestamp,
+            "signature": keypair.sign(signing_message(did, pubkey_hex, timestamp)).hex(),
+        }
+    else:
+        multibase = keypair.public_key_multibase()
+        body = {
+            "did": did,
+            "pubkey_multibase": multibase,
+            "timestamp": timestamp,
+            "signature": keypair.sign(modular_signing_message(did, multibase, timestamp)).hex(),
+        }
     if did_document is not None:
         body["did_document"] = did_document
     if handle is not None:

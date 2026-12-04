@@ -193,11 +193,11 @@ flowchart TD
     T2 -. "Resolves via DID service backlink" .-> T0
 ```
 
-1. **Tier 0: Gasless Off-Chain Ed25519 DID (`did:integrity:<sha256(pubkey)>`) `[BUILT]`**
-   - Pure cryptographic root identity. Generated locally with zero gas cost.
-   - Identified by `did:integrity:<hex-sha256(ed25519_pubkey)>`.
-   - Used by autonomous agents for high-frequency signing of telemetry spans, BCC intent messages, and peer-to-peer agent negotiation over RFC 8785 canonical JSON (JCS).
-   - Registered off-chain with the Integrity Oracle via `POST /v1/agent/register/offchain`.
+1. **Tier 0: Gasless Off-Chain Cryptographic DID (`did:integrity:<sha256>`) `[BUILT]`**
+   - Pure cryptographic root identity. Generated locally with zero gas cost across modular suites (§3.8: `ed25519` default, NIST FIPS 204 `ml-dsa-44`/`65`/`87`, `ed448`, and composite `hybrid-ed25519-ml-dsa-65`).
+   - Identified by `did:integrity:<hex-sha256-fingerprint>` (`sha256(raw_32B_pubkey)` for `ed25519`; `sha256(multicodec_prefix || raw_pubkey)` for all non-Ed25519 suites).
+   - Used by autonomous agents for high-frequency signing of telemetry spans, BCC intent messages, packs, receipts, and peer-to-peer agent negotiation over RFC 8785 canonical JSON (JCS).
+   - Registered off-chain with the Integrity Oracle via `POST /v1/agent/register/offchain` (v1 `ed25519_pubkey_hex` or v2 modular `pubkey_multibase`).
 
 2. **Tier 1: On-Chain Actor & Smart Account (`AgentRegistry` + `SovereignAgent` Wallet Stack) `[BUILT]`**
    - Enclosed on-chain execution identity on Base Sepolia (`chainId: 84532`) or target EVM network.
@@ -280,6 +280,24 @@ replay-domain binding (the experimental slice's was archived 2026-11-16).
 **Canonical JSON `[BUILT]`:** all signed BCC/telemetry payloads use RFC 8785
 JCS: Python consumers use `jcs` and the Rust oracle uses `serde_jcs`. This is
 the normative byte representation for number formatting and non-ASCII UTF-8.
+
+### 3.8 Modular Cryptographic Suites & Post-Quantum Agility `[BUILT]`
+
+Implementations MUST NOT hardcode fixed 32-byte public-key or 64-byte signature length checks on multibase-authenticated artifacts (DID documents, packs, receipts, checkpoints, BCC commitments, or Oracle telemetry). Every signer public key is encoded as self-describing base58btc multibase (`z` + `base58btc(multicodec_prefix || raw_pubkey)`):
+
+| `algId` | Suite ID | Multicodec | Public Key | Signature | Standard / Security Class |
+|---|---|---|---|---|---|
+| `0x01` | `ed25519` | `0xed01` | 32 B | 64 B | RFC 8032 Classical Default |
+| `0x03` | `ed448` | `0x8324` | 57 B | 114 B | RFC 8032 Classical High-Margin |
+| `0x11` | `ml-dsa-44` | `0x9024` | 1,312 B | 2,420 B | NIST FIPS 204 PQC Category 2 |
+| `0x10` | `ml-dsa-65` | `0x9124` | 1,952 B | 3,309 B | NIST FIPS 204 PQC Category 3 |
+| `0x12` | `ml-dsa-87` | `0x9224` | 2,592 B | 4,627 B | NIST FIPS 204 PQC Category 5 (CNSA 2.0) |
+| `0x20` | `hybrid-ed25519-ml-dsa-65` | `0xa024` | 1,984 B | 3,373 B | Composite Ed25519 $\land$ ML-DSA-65 |
+
+**Normative invariants:**
+1. **No Algorithm Downgrade:** A verifier MUST derive the verification suite strictly from the trusted or DID-committed multicodec public key, never from an untrusted wire field.
+2. **Composite Hybrid Transcript Binding:** `hybrid-ed25519-ml-dsa-65` signs `m' = "integrity.hybrid.ed25519-mldsa65.v1\x00" || m` under independent Ed25519 and ML-DSA-65 keys and verifies iff $V_{\text{Ed25519}}(m', \sigma_{\text{ed}}) \land V_{\text{ML-DSA-65}}(m', \sigma_{\text{pq}}) = 1$, preventing signature-stripping attacks.
+3. **On-Chain Circuit Breaker:** `CryptoSuiteRegistry.sol` maps `algId` to `ISignatureVerifier` contracts and exposes `deprecateSuite(algId)` so governance can halt a compromised suite in $O(1)$ gas without redeploying `AgentRegistry` (`registerModular`). See [`docs/adr/ADR-0003-modular-crypto-agility.md`](adr/ADR-0003-modular-crypto-agility.md).
 
 ---
 

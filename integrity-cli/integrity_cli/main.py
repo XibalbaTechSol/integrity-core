@@ -489,24 +489,58 @@ def auth_show():
 @identity_app.command("new")
 def identity_new(
     name: str = typer.Option("default", "--name", help="Local identity name (for managing multiple keys)"),
+    suite: str = typer.Option(
+        "ed25519",
+        "--suite",
+        help="Cryptographic signature suite (ed25519 | ed448 | ml-dsa-44 | ml-dsa-65 | ml-dsa-87 | hybrid-ed25519-ml-dsa-65)",
+    ),
     force: bool = typer.Option(False, "--force", help="Overwrite an existing identity with this name"),
 ):
     """
-    Generate a new Ed25519 keypair and print its DID document
-    (INTERFACE_CONTRACT.md section 4.1).
+    Generate a new keypair under the chosen cryptographic suite (`ed25519` default,
+    NIST FIPS 204 `ml-dsa-65`, or composite `hybrid-ed25519-ml-dsa-65`) and print its DID document.
 
     The private key is written to $INTEGRITY_DID_HOME/<name>/private_key.pem
-    (default ~/.integrity/did/<name>/private_key.pem -- the same location
-    integrity-sdk uses, see identity.py's module docstring)
     (file mode 0600) and is never printed to the terminal.
     """
     try:
-        doc = identity.generate_identity(name, force=force)
-    except FileExistsError as e:
+        doc = identity.generate_identity(name, force=force, suite=suite)
+    except (FileExistsError, ValueError) as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
         raise typer.Exit(1)
-    console.print(f"[bold green]Identity '{name}' created.[/bold green]")
+    console.print(f"[bold green]Identity '{name}' created ({suite}).[/bold green]")
     console.print_json(data=doc)
+
+
+@identity_app.command("suites")
+def identity_suites(
+    json_output: bool = typer.Option(False, "--json", help=output.JSON_OPTION_HELP),
+):
+    """List registered modular cryptographic signature suites and post-quantum properties."""
+    from integrity_sdk.crypto.suites import list_suites
+
+    rep = output.Reporter("identity", "suites", json_mode=json_output)
+    suites_data = [
+        {
+            "suite_id": s.spec.suite_id,
+            "alg_id": f"0x{s.spec.alg_id:02x}",
+            "multicodec_hex": "0x" + s.spec.multicodec_prefix.hex(),
+            "verification_method_type": s.spec.verification_method_type,
+            "public_key_bytes": s.spec.public_key_bytes,
+            "signature_bytes": s.spec.signature_bytes,
+            "quantum_resistant": s.spec.quantum_resistant,
+            "hybrid": s.spec.hybrid,
+            "standard": s.spec.standard,
+        }
+        for s in list_suites()
+    ]
+    for item in suites_data:
+        pq_badge = "PQC+Classical Hybrid" if item["hybrid"] else ("NIST PQC" if item["quantum_resistant"] else "Classical")
+        rep.info(
+            f"{item['suite_id']:<26} alg={item['alg_id']}  pk={item['public_key_bytes']}B  "
+            f"sig={item['signature_bytes']}B  [{pq_badge}]  {item['standard']}"
+        )
+    rep.result({"suites": suites_data})
 
 
 @identity_app.command("show")
@@ -623,8 +657,8 @@ def register(
                      "deployed on this chain", code="NO_AGENT_REGISTRY")
     try:
         doc = identity.did_document(identity_name)
-        private_key = identity.load_private_key(identity_name)
-    except (FileNotFoundError, TypeError) as e:
+        kp = identity.load_keypair(identity_name)
+    except (FileNotFoundError, TypeError, ValueError) as e:
         rep.fail(output.EXIT_NO, str(e), code="NO_IDENTITY")
     agent_did = doc["id"]
     oracle_url = oracle_url or config.get_config_value("ORACLE_URL")
@@ -632,7 +666,7 @@ def register(
     try:
         with rep.console.status("[bold blue]Registering with Oracle..."):
             result = register_offchain(
-                oracle_url, agent_did, Keypair(private_key), handle=handle, did_document=doc
+                oracle_url, agent_did, kp, handle=handle, did_document=doc
             )
     except OffchainRegistrationError as e:
         if e.status is None:
@@ -646,7 +680,7 @@ def register(
     onchain_doc = None
     if onchain:
         onchain_doc = _register_onchain(
-            rep, identity_name, agent_did, Keypair(private_key), doc, oracle_url, rpc_url,
+            rep, identity_name, agent_did, kp, doc, oracle_url, rpc_url,
             registry_address, confined, domain_id,
         )
     if json_output:
@@ -752,8 +786,9 @@ def gate_check(
         raise typer.Exit(1)
 
     try:
-        private_key = identity.load_private_key(identity_name)
-    except FileNotFoundError as e:
+        kp = identity.load_keypair(identity_name)
+        agent_did = identity.did_document(identity_name)["id"]
+    except (FileNotFoundError, TypeError, ValueError) as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
         raise typer.Exit(1)
 
@@ -772,9 +807,8 @@ def gate_check(
         console.print(f"[bold red]Error:[/bold red] could not resolve chain_id/verifying_contract from {deployments_file}: {e}")
         raise typer.Exit(1)
 
-    agent_did = identity.did_document_for_key(private_key.public_key())["id"]
     commitment = bcc.build_commitment(
-        private_key,
+        kp,
         agent_did,
         intent_type,
         intent_payload,

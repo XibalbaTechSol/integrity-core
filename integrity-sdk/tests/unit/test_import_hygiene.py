@@ -30,7 +30,9 @@ CORE_MODULES = (
     "integrity_sdk.vault",
     "integrity_sdk.did",
     "integrity_sdk.bcc",
+    "integrity_sdk.crypto",
     "integrity_sdk.crypto.merkle",
+    "integrity_sdk.crypto.suites",
     "integrity_sdk.harness_hooks",
     "integrity_sdk.billing",
 )

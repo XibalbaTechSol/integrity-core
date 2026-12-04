@@ -125,14 +125,18 @@ pub struct RegisterAgentResponse {
 /// Body of `POST /v1/agent/register/offchain`.
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct OffchainRegisterRequest {
-    /// `did:integrity:` + `sha256(raw 32-byte Ed25519 pubkey)` as 64 lowercase hex.
+    /// `did:integrity:` + 64 lowercase hex SHA-256 fingerprint.
     pub did: String,
-    /// The agent's Ed25519 public key, 32 bytes of hex (`0x` prefix and case tolerated).
+    /// Legacy v1 Ed25519 public key (32 bytes hex). Optional when `pubkey_multibase` is supplied.
+    #[serde(default)]
     pub ed25519_pubkey_hex: String,
+    /// Self-describing multibase public key (`z` + base58btc(multicodec || raw_pk)) for modular
+    /// post-quantum / hybrid suites (`ml-dsa-65`, `hybrid-ed25519-ml-dsa-65`, etc., SPEC §3.8).
+    #[serde(default)]
+    pub pubkey_multibase: Option<String>,
     /// Unix seconds the proof was signed; accepted within +/-300 s of server time.
     pub timestamp: i64,
-    /// Hex Ed25519 signature over the RFC 8785 canonical JSON of
-    /// `{did, domain: "integrity.agent.register.offchain.v1", ed25519_pubkey_hex, timestamp}`.
+    /// Hex signature over the RFC 8785 canonical JSON registration statement.
     pub signature: String,
     pub did_document: Option<serde_json::Value>,
     /// Optional XNS handle to claim in the same transaction.
@@ -158,7 +162,7 @@ async fn precheck_offchain_registration(
     req: &OffchainRegisterRequest,
     now: i64,
 ) -> Result<Vec<u8>, AppError> {
-    use crate::offchain_registration::{verify_proof, ProofError};
+    use crate::offchain_registration::{verify_modular_proof, verify_proof, ProofError};
 
     let count = limiter.hit("ratelimit:register:offchain", now / 60).await;
     if count > limit_per_minute as i64 {
@@ -167,7 +171,12 @@ async fn precheck_offchain_registration(
     if let Some(handle) = &req.handle {
         validate_xns_handle(handle)?;
     }
-    verify_proof(&req.did, &req.ed25519_pubkey_hex, req.timestamp, &req.signature, now).map_err(
+    let verified = if let Some(mb) = req.pubkey_multibase.as_deref() {
+        verify_modular_proof(&req.did, mb, req.timestamp, &req.signature, now)
+    } else {
+        verify_proof(&req.did, &req.ed25519_pubkey_hex, req.timestamp, &req.signature, now)
+    };
+    verified.map_err(
         |e| match e {
             ProofError::MalformedDid | ProofError::MalformedPubkey | ProofError::MalformedSignature => {
                 AppError::BadRequest(e.to_string())
@@ -5426,6 +5435,7 @@ mod offchain_registration_handler_tests {
         OffchainRegisterRequest {
             did,
             ed25519_pubkey_hex: pk,
+            pubkey_multibase: None,
             timestamp,
             signature: sig,
             did_document: None,
