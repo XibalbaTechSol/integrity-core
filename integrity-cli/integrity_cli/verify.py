@@ -76,36 +76,29 @@ def _b58decode(value: str) -> bytes:
 
 
 def _public_key(multibase: str) -> bytes:
-    if not isinstance(multibase, str) or not multibase.startswith("z"):
-        raise ValueError("expected z-prefixed base58btc Ed25519 key")
-    raw = _b58decode(multibase[1:])
-    if len(raw) != 34 or raw[:2] != b"\xed\x01":
-        raise ValueError("expected an Ed25519 multicodec public key")
-    return raw[2:]
+    from integrity_sdk.crypto.suites import decode_multibase_pubkey
+
+    _, key_bytes = decode_multibase_pubkey(multibase)
+    return key_bytes
 
 
 def _trusted(signer: str, trusted: Sequence[str]) -> bool:
-    try:
-        wanted = _public_key(signer)
-        return any(_public_key(candidate) == wanted for candidate in trusted)
-    except ValueError:
-        return False
+    from integrity_sdk.core.signing import signer_matches
+
+    return signer_matches(signer, trusted)
 
 
 def _verify_signature(document: Mapping[str, Any], domain: bytes, trusted: Sequence[str]) -> None:
+    from integrity_sdk.core.signing import verify_multibase_signature
+
     signer = document.get("signer_key")
     if not isinstance(signer, str) or not _trusted(signer, trusted):
         raise VerifyError("UNTRUSTED_SIGNER", "signed by a key that is not trusted")
     signature = document.get("signature")
     if not isinstance(signature, str):
         raise VerifyError("BAD_SIGNATURE", "signature is missing or not a string")
-    try:
-        signature_bytes = bytes.fromhex(signature.removeprefix("0x"))
-        Ed25519PublicKey.from_public_bytes(_public_key(signer)).verify(
-            signature_bytes, domain + _canonical(_body(document))
-        )
-    except (ValueError, TypeError, InvalidSignature) as exc:
-        raise VerifyError("BAD_SIGNATURE", "signature does not verify") from exc
+    if not verify_multibase_signature(signer, domain + _canonical(_body(document)), signature):
+        raise VerifyError("BAD_SIGNATURE", "signature does not verify")
 
 
 def _receipt_hash(receipt: Mapping[str, Any]) -> str:

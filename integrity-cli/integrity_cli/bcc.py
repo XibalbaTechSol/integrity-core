@@ -111,7 +111,11 @@ def build_commitment(
     # function of the public key bytes.
     from .identity import _multibase_encode_pubkey
 
-    public_bytes = private_key.public_key().public_bytes_raw()
+    if hasattr(private_key, "public_key_multibase"):
+        agent_public_key = private_key.public_key_multibase()
+    else:
+        public_bytes = private_key.public_key().public_bytes_raw()
+        agent_public_key = _multibase_encode_pubkey(public_bytes)
     fields = {
         "agent_id": agent_id,
         "intent_type": intent_type,
@@ -119,7 +123,7 @@ def build_commitment(
         "nonce": next_nonce(agent_id),
         "timestamp": int(time.time() * 1000),  # unix ms, per contract
         "covered_entity_address": covered_entity_address,
-        "agent_public_key": _multibase_encode_pubkey(public_bytes),
+        "agent_public_key": agent_public_key,
         "chain_id": chain_id,
         "verifying_contract": verifying_contract,
     }

@@ -19,7 +19,9 @@ classifiers = [
 ]
 
 # NOTE on dependency choices (see README for the full rationale):
-#  - `cryptography` is the ONLY signing backend: real Ed25519, no HMAC fallback.
+#  - `cryptography>=50.0.0` is the ONLY signing backend: native OpenSSL 3.5+
+#    Ed25519, Ed448, and NIST FIPS 204 ML-DSA-44/65/87 (plus composite hybrid
+#    `hybrid-ed25519-ml-dsa-65`), with zero HMAC or weak-symmetric fallback.
 #  - `cbor2` parses the COSE_Sign1/CBOR wire format of Nitro attestation docs;
 #    COSE signature verification itself is implemented by hand on top of
 #    `cryptography`'s ECDSA primitives (see security/attestation.py) rather than
@@ -27,7 +29,7 @@ classifiers = [
 #  - `base58` gives us a battle-tested multibase (base58btc) codec for DID
 #    `publicKeyMultibase` fields instead of a hand-rolled implementation.
 dependencies = [
-    "cryptography>=42.0.0",
+    "cryptography>=50.0.0",
     "base58>=2.1.0",
     "jcs>=0.2.1",
     # SDK core (integrity_sdk.core): keccak-256 for the StateAnchor Merkle convention without

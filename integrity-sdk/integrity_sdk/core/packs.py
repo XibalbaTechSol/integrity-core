@@ -197,10 +197,15 @@ def sign_pack(pack_dir: str | Path, signer: Keypair) -> CompiledPack:
     pack_dir = Path(pack_dir)
     compiled = compile_pack(pack_dir)
     signature = signer.sign(_PACK_DOMAIN + canonical_bytes(compiled.manifest))
+    signer_multibase = (
+        signer.public_key_multibase()
+        if hasattr(signer, "public_key_multibase")
+        else public_key_multibase(signer.public_bytes())
+    )
     document = {
         "signature_version": SIGNATURE_DOC_VERSION,
         "pack_hash": compiled.pack_hash,
-        "signer_key": public_key_multibase(signer.public_bytes()),
+        "signer_key": signer_multibase,
         "signature": signature.hex(),
         "signed_manifest": compiled.manifest,
     }

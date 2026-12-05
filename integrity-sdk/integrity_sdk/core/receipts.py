@@ -118,7 +118,11 @@ class ReceiptLog:
         if not log_id or not isinstance(log_id, str):
             raise ValueError("log_id must be a non-empty string")
         self._signer = signer
-        self._signer_key = public_key_multibase(signer.public_bytes())
+        self._signer_key = (
+            signer.public_key_multibase()
+            if hasattr(signer, "public_key_multibase")
+            else public_key_multibase(signer.public_bytes())
+        )
         self.log_id = log_id
         self.receipts: List[Dict[str, Any]] = []
         self.checkpoints: List[Dict[str, Any]] = []

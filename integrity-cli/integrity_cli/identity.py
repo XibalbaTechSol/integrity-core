@@ -130,28 +130,40 @@ def identity_exists(name: str = "default") -> bool:
     return _key_path(name).exists()
 
 
-def generate_identity(name: str = "default", force: bool = False) -> dict:
-    """Generate a new Ed25519 keypair and persist the private key locally.
+def generate_identity(name: str = "default", force: bool = False, suite: str = "ed25519") -> dict:
+    """Generate a new keypair under `suite` (`ed25519` default, `ml-dsa-65`,
+    `hybrid-ed25519-ml-dsa-65`, etc.) and persist the private key locally.
 
     Returns the DID document for the new identity. Raises FileExistsError if
-    an identity with this name already exists and force=False, so a
-    keygen invocation can't silently clobber a key another tool/agent relies on.
+    an identity with this name already exists and force=False.
     """
+    from integrity_sdk.did import Keypair, build_did_document
+
     path = _key_path(name)
     if path.exists() and not force:
         raise FileExistsError(
             f"Identity '{name}' already exists at {path}. Use --force to overwrite."
         )
     agent_dir(name).mkdir(parents=True, exist_ok=True)
-    private_key = Ed25519PrivateKey.generate()
-    pem = private_key.private_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PrivateFormat.PKCS8,
-        encryption_algorithm=serialization.NoEncryption(),
-    )
-    path.write_bytes(pem)
+    keypair = Keypair.generate(suite=suite)
+    path.write_bytes(keypair.private_pem())
     os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
-    return did_document_for_key(private_key.public_key())
+    doc = build_did_document(keypair.public_bytes(), suite=keypair.suite_id)
+    document_path(name).write_text(__import__("json").dumps(doc, indent=2) + "\n", encoding="utf-8")
+    return doc
+
+
+def load_keypair(name: str = "default"):
+    """Load a `Keypair` for `name` across any registered Integrity cryptographic suite."""
+    from integrity_sdk.did import Keypair
+
+    path = _key_path(name)
+    if not path.exists():
+        raise FileNotFoundError(
+            f"No identity named '{name}' found at {path}. "
+            "Run `integrity identity new` first."
+        )
+    return Keypair.from_pem(path.read_bytes())
 
 
 def load_private_key(name: str = "default") -> Ed25519PrivateKey:
@@ -170,7 +182,7 @@ def load_private_key(name: str = "default") -> Ed25519PrivateKey:
 
 def did_document_for_key(public_key: Ed25519PublicKey) -> dict:
     """Build the DID document shape pinned in INTERFACE_CONTRACT.md section
-    4.1 for a given public key."""
+    4.1 for a given Ed25519 public key."""
     public_bytes = public_key.public_bytes(
         encoding=serialization.Encoding.Raw,
         format=serialization.PublicFormat.Raw,
@@ -194,9 +206,11 @@ def did_document_for_key(public_key: Ed25519PublicKey) -> dict:
 
 
 def did_document(name: str = "default") -> dict:
-    """Load a local identity and return its DID document."""
-    private_key = load_private_key(name)
-    return did_document_for_key(private_key.public_key())
+    """Load a local identity and return its DID document (supports all registered suites)."""
+    from integrity_sdk.did import build_did_document
+
+    kp = load_keypair(name)
+    return build_did_document(kp.public_bytes(), suite=kp.suite_id)
 
 
 def attach_evm_account(doc: dict, evm_address: str, chain_id: int) -> dict:

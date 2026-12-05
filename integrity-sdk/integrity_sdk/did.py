@@ -38,117 +38,132 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 from cryptography.hazmat.primitives import serialization
 from cryptography.exceptions import InvalidSignature
 
+from .crypto.suites import (
+    DEFAULT_SUITE_ID,
+    ED25519_SUITE,
+    SignatureSuite,
+    compute_did_fingerprint,
+    decode_multibase_pubkey,
+    encode_multibase_pubkey,
+    get_suite,
+    load_private_key_from_pem,
+    suite_for_private_key,
+    verify_with_multibase,
+)
+
 import hashlib
 import shutil
 import tempfile
 
 # Multicodec prefix for "ed25519-pub" (0xed, varint-encoded) followed by the
-# format byte 0x01. This two-byte prefix is what the `did:key` method (and,
-# by extension, most Ed25519VerificationKey2020 producers) prepend before
-# base58btc-encoding a raw Ed25519 public key. Prepending it lets any
-# multicodec-aware consumer recover the key type from the multibase string
-# alone, without out-of-band knowledge of "this is Ed25519".
-_MULTICODEC_ED25519_PUB = bytes([0xED, 0x01])
+# format byte 0x01. Kept exported for backward compatibility; multi-suite
+# callers should use `integrity_sdk.crypto.suites` (`encode_multibase_pubkey` /
+# `decode_multibase_pubkey`), which dispatches across Ed25519, Ed448, NIST FIPS
+# 204 ML-DSA-44/65/87, and composite `hybrid-ed25519-ml-dsa-65`.
+_MULTICODEC_ED25519_PUB = ED25519_SUITE.multicodec_prefix
 
 _DID_METHOD = "integrity"
 
 
 class Keypair:
-    """Thin wrapper around `cryptography`'s Ed25519 keys with the
-    sign/verify/serialize surface the rest of the SDK needs."""
+    """Suite-agile asymmetric keypair wrapper (`ed25519` default, plus `ed448`,
+    NIST FIPS 204 `ml-dsa-44`/`ml-dsa-65`/`ml-dsa-87`, and composite
+    `hybrid-ed25519-ml-dsa-65`) with the sign/verify/serialize surface the SDK needs."""
 
-    def __init__(self, private_key: Ed25519PrivateKey):
+    def __init__(self, private_key: object, *, suite: SignatureSuite | None = None):
+        self._suite = suite if suite is not None else suite_for_private_key(private_key)
         self._sk = private_key
-        self._pk = private_key.public_key()
+        self._pk_bytes = self._suite.public_bytes_from_private(private_key)
+
+    @property
+    def suite(self) -> SignatureSuite:
+        return self._suite
+
+    @property
+    def suite_id(self) -> str:
+        return self._suite.suite_id
 
     @classmethod
-    def generate(cls) -> "Keypair":
-        return cls(Ed25519PrivateKey.generate())
+    def generate(cls, suite: str = DEFAULT_SUITE_ID) -> "Keypair":
+        resolved = get_suite(suite)
+        return cls(resolved.generate_private_key(), suite=resolved)
 
     @classmethod
     def from_pem(cls, pem_bytes: bytes) -> "Keypair":
-        sk = serialization.load_pem_private_key(pem_bytes, password=None)
-        if not isinstance(sk, Ed25519PrivateKey):
-            raise TypeError(
-                "DID private key file does not hold an Ed25519 key. "
-                "Refusing to load a non-Ed25519 key as an Integrity Protocol identity."
-            )
-        return cls(sk)
+        suite, sk = load_private_key_from_pem(pem_bytes)
+        return cls(sk, suite=suite)
 
     def sign(self, message: bytes) -> bytes:
-        """Raw 64-byte Ed25519 signature over `message`. Callers are
-        responsible for canonicalizing `message` first (see bcc.py) — Ed25519
-        has no notion of "the same logical object serialized differently",
-        so signer and verifier MUST agree byte-for-byte on what was signed."""
-        return self._sk.sign(message)
+        """Suite-native signature over `message` (64B for Ed25519, 3309B for
+        ML-DSA-65, 3373B domain-separated composite for hybrid-ed25519-ml-dsa-65).
+        Callers are responsible for canonicalizing `message` first (see bcc.py)."""
+        return self._suite.sign(self._sk, message)
 
     def public_bytes(self) -> bytes:
-        """Raw 32-byte Ed25519 public key."""
-        return self._pk.public_bytes(
-            serialization.Encoding.Raw, serialization.PublicFormat.Raw
-        )
+        """Raw public key bytes for this keypair's cryptographic suite."""
+        return self._pk_bytes
+
+    def public_key_multibase(self) -> str:
+        """Self-describing base58btc multibase (`z...`) with multicodec prefix."""
+        return encode_multibase_pubkey(self._pk_bytes, self._suite.suite_id)
+
+    def did_fingerprint(self) -> str:
+        """64-hex SHA-256 fingerprint for `did:integrity:<fingerprint>`."""
+        return compute_did_fingerprint(self._pk_bytes, self._suite.suite_id)
 
     def private_pem(self) -> bytes:
-        return self._sk.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption(),
-        )
+        return self._suite.private_to_pem(self._sk)
 
     def private_bytes_raw(self) -> bytes:
-        """Raw 32-byte Ed25519 seed. Callers should treat this as sensitive
-        as the PEM itself — it exists for internal key-derivation use (see
-        a domain-separated secret derivation), not for export."""
-        return self._sk.private_bytes(
-            serialization.Encoding.Raw,
-            serialization.PrivateFormat.Raw,
-            serialization.NoEncryption(),
-        )
+        """Raw seed/private bytes for internal key-derivation or equality checks."""
+        return self._suite.private_bytes_raw(self._sk)
 
 
-def verify_signature(pubkey_bytes: bytes, message: bytes, signature: bytes) -> bool:
-    """Verify a raw Ed25519 signature against a raw 32-byte public key.
-    Used by tests and by any code that needs to check a BCC commitment's
-    signature locally before/instead of round-tripping to bcc_middleware."""
+def verify_signature(
+    pubkey_bytes: bytes,
+    message: bytes,
+    signature: bytes,
+    *,
+    suite: str = DEFAULT_SUITE_ID,
+) -> bool:
+    """Verify a raw signature against raw public key bytes under `suite`
+    (defaults to `'ed25519'` for backward compatibility). Callers holding a
+    self-describing multibase key should prefer `verify_with_multibase`."""
     try:
-        Ed25519PublicKey.from_public_bytes(pubkey_bytes).verify(signature, message)
-        return True
-    except InvalidSignature:
+        resolved = get_suite(suite)
+    except ValueError:
         return False
+    return resolved.verify(pubkey_bytes, message, signature)
 
 
-def fingerprint_for_pubkey(pubkey_bytes: bytes) -> str:
+def fingerprint_for_pubkey(pubkey_bytes: bytes, *, suite: str = DEFAULT_SUITE_ID) -> str:
     """
-    The DID's `<hex-pubkey-fingerprint>` component: SHA-256 over the raw
-    32-byte Ed25519 public key, hex-encoded (64 chars).
+    The DID's `<hex-pubkey-fingerprint>` component (64 lowercase hex chars).
 
-    We hash the pubkey rather than embedding it directly so the DID string
-    itself doesn't leak the full public key (it's still recoverable from the
-    DID document's `publicKeyMultibase`, but the identifier itself stays a
-    fixed-width opaque handle, matching how `did:key` vs. a hash-based method
-    differ). This choice isn't pinned by the interface contract beyond "hex
-    fingerprint", so if a sibling package expects the raw pubkey hex instead
-    of its SHA-256 digest, reconcile here.
+    - For `ed25519`: SHA-256 over the raw 32-byte Ed25519 public key (100%
+      byte-compatible with existing identities and on-chain records).
+    - For non-Ed25519 suites (`ml-dsa-65`, `hybrid-ed25519-ml-dsa-65`, etc.):
+      SHA-256 over `multicodec_prefix || pubkey_bytes` for strict cross-suite
+      domain separation.
     """
-    return hashlib.sha256(pubkey_bytes).hexdigest()
+    return compute_did_fingerprint(pubkey_bytes, suite)
 
 
-def public_key_multibase(pubkey_bytes: bytes) -> str:
+def public_key_multibase(pubkey_bytes: bytes, *, suite: str = DEFAULT_SUITE_ID) -> str:
     """Multibase (base58btc, 'z' prefix) encoding of the multicodec-tagged
-    Ed25519 public key, per §4.1's `publicKeyMultibase`."""
-    return "z" + base58.b58encode(_MULTICODEC_ED25519_PUB + pubkey_bytes).decode("ascii")
+    public key, per §4.1 / §3.8's `publicKeyMultibase`."""
+    return encode_multibase_pubkey(pubkey_bytes, suite)
 
 
 def _iso_now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
-def build_did_document(pubkey_bytes: bytes) -> dict:
-    """Build the DID document exactly as specified in §4.1. Field names and
-    nesting here are load-bearing for integrity-oracle, which parses this
-    same shape — don't add/rename top-level keys without updating the
-    contract doc."""
-    fingerprint = fingerprint_for_pubkey(pubkey_bytes)
+def build_did_document(pubkey_bytes: bytes, *, suite: str = DEFAULT_SUITE_ID) -> dict:
+    """Build the DID document per §4.1 / §3.8. Field names and nesting are
+    load-bearing for integrity-oracle."""
+    resolved = get_suite(suite)
+    fingerprint = compute_did_fingerprint(pubkey_bytes, resolved.suite_id)
     did = f"did:{_DID_METHOD}:{fingerprint}"
     key_id = f"{did}#key-1"
     return {
@@ -158,8 +173,8 @@ def build_did_document(pubkey_bytes: bytes) -> dict:
         "verificationMethod": [
             {
                 "id": key_id,
-                "type": "Ed25519VerificationKey2020",
-                "publicKeyMultibase": public_key_multibase(pubkey_bytes),
+                "type": resolved.verification_method_type,
+                "publicKeyMultibase": encode_multibase_pubkey(pubkey_bytes, resolved.suite_id),
             }
         ],
     }
@@ -371,13 +386,11 @@ def _reject_secret_fields(payload: dict, path: Path) -> None:
             raise DidFileError(f"{path} contains a secret-bearing field {key!r}; the DID file is public data only")
 
 
-def _pubkey_from_multibase(value: str) -> bytes:
-    if not isinstance(value, str) or not value.startswith("z"):
-        raise DidFileError("public_key_multibase must be a base58btc multibase string")
-    raw = base58.b58decode(value[1:])
-    if raw[:2] != _MULTICODEC_ED25519_PUB or len(raw) != 34:
-        raise DidFileError("public_key_multibase is not a multicodec Ed25519 public key")
-    return raw[2:]
+def _pubkey_from_multibase(value: str) -> Tuple[SignatureSuite, bytes]:
+    try:
+        return decode_multibase_pubkey(value)
+    except ValueError as exc:
+        raise DidFileError(f"public_key_multibase is invalid: {exc}") from exc
 
 
 def write_did_file(
@@ -388,6 +401,7 @@ def write_did_file(
     agent_id: str,
     harness: str,
     profile: str | None,
+    suite: str = DEFAULT_SUITE_ID,
 ) -> Path:
     """Write the public DID file atomically (mode 0644: it is meant to be readable).
 
@@ -395,14 +409,14 @@ def write_did_file(
     path to the key store (the store is derived from the root, so recording it
     would only create a second source of truth that can drift).
     """
-    expected = f"did:{_DID_METHOD}:{fingerprint_for_pubkey(public_key)}"
+    expected = f"did:{_DID_METHOD}:{fingerprint_for_pubkey(public_key, suite=suite)}"
     if did != expected:
         raise DidFileError(f"DID {did} does not derive from the supplied public key ({expected})")
     root = Path(profile_root).resolve()
     payload = {
         "did_file_version": DID_FILE_VERSION,
         "did": did,
-        "public_key_multibase": public_key_multibase(public_key),
+        "public_key_multibase": public_key_multibase(public_key, suite=suite),
         "agent_id": agent_id,
         "harness": harness,
         "profile": profile,
@@ -442,8 +456,8 @@ def read_did_file(profile_root: Path) -> Optional[dict]:
     for field in ("did", "agent_id", "public_key_multibase"):
         if not isinstance(payload.get(field), str):
             raise DidFileError(f"DID file at {path} is missing {field!r}")
-    public_key = _pubkey_from_multibase(payload["public_key_multibase"])
-    if payload["did"] != f"did:{_DID_METHOD}:{fingerprint_for_pubkey(public_key)}":
+    decoded_suite, public_key = _pubkey_from_multibase(payload["public_key_multibase"])
+    if payload["did"] != f"did:{_DID_METHOD}:{fingerprint_for_pubkey(public_key, suite=decoded_suite.suite_id)}":
         raise DidFileError(f"DID file at {path} names a DID that its public key does not derive")
     if payload.get("profile_root") != str(root):
         raise DidFileError(f"DID file at {path} was written for a different harness root")
@@ -541,6 +555,7 @@ def load_or_create_did(
     *,
     did_home_root: str | Path | None = None,
     legacy_home: str | Path | None = None,
+    suite: str = DEFAULT_SUITE_ID,
 ) -> Tuple[str, Keypair, dict]:
     """
     Load the persisted DID/keypair for `agent_id`, or generate a fresh Ed25519 keypair and DID
@@ -601,19 +616,20 @@ def load_or_create_did(
     if key_exists and not doc_exists:
         # Losslessly recoverable: the document is pure derived data.
         keypair = Keypair.from_pem(key_path.read_bytes())
-        doc = build_did_document(keypair.public_bytes())
+        doc = build_did_document(keypair.public_bytes(), suite=keypair.suite_id)
         doc_path.write_text(json.dumps(doc, indent=2) + "\n")
         return doc["id"], keypair, doc
 
     if key_exists and doc_exists:
         keypair = Keypair.from_pem(key_path.read_bytes())
         doc = json.loads(doc_path.read_text())
-        if doc.get("id") == f"did:{_DID_METHOD}:{fingerprint_for_pubkey(keypair.public_bytes())}":
+        expected_id = f"did:{_DID_METHOD}:{keypair.did_fingerprint()}"
+        if doc.get("id") == expected_id:
             return doc["id"], keypair, doc
         raise IdentityInconsistentError(
             f"{doc_path} does not correspond to the key at {key_path}: "
             f"document claims '{doc.get('id')}' but the key derives "
-            f"'did:{_DID_METHOD}:{fingerprint_for_pubkey(keypair.public_bytes())}'. "
+            f"'{expected_id}'. "
             "Resolve manually -- this is not automatically repaired because either file could "
             "be the wrong one, and guessing risks replacing a registered identity's key."
         )
@@ -626,8 +642,8 @@ def load_or_create_did(
             "identity -- do not let this call silently mint a replacement key."
         )
 
-    keypair = Keypair.generate()
-    doc = build_did_document(keypair.public_bytes())
+    keypair = Keypair.generate(suite=suite)
+    doc = build_did_document(keypair.public_bytes(), suite=keypair.suite_id)
 
     # Private key material: owner-read/write only.
     key_path.write_bytes(keypair.private_pem())
@@ -653,7 +669,7 @@ def migrate_identity_store(agent_id: str, *, source_home: str | Path, destinatio
         raise IdentityInconsistentError(f"cannot migrate {agent_id!r}: source identity is incomplete")
     keypair = Keypair.from_pem(source_key.read_bytes())
     document = json.loads(source_doc.read_text(encoding="utf-8"))
-    expected_did = f"did:{_DID_METHOD}:{fingerprint_for_pubkey(keypair.public_bytes())}"
+    expected_did = f"did:{_DID_METHOD}:{keypair.did_fingerprint()}"
     if document.get("id") != expected_did:
         raise IdentityInconsistentError(f"cannot migrate {agent_id!r}: source document does not match its key")
 
@@ -710,7 +726,7 @@ def migrate_identity_store(agent_id: str, *, source_home: str | Path, destinatio
 def _load_did_from_dir(identity_dir: Path) -> Tuple[str, Keypair, dict]:
     keypair = Keypair.from_pem((identity_dir / "private_key.pem").read_bytes())
     document = json.loads((identity_dir / "document.json").read_text(encoding="utf-8"))
-    expected = f"did:{_DID_METHOD}:{fingerprint_for_pubkey(keypair.public_bytes())}"
+    expected = f"did:{_DID_METHOD}:{keypair.did_fingerprint()}"
     if document.get("id") != expected:
         raise IdentityInconsistentError(f"identity at {identity_dir} does not match its key")
     return expected, keypair, document

@@ -32,13 +32,28 @@ import json
 import base58
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from integrity_sdk.crypto.suites import (
+    SignatureSuite,
+    compute_did_fingerprint,
+    decode_multibase_pubkey,
+)
 
 from app.schemas import BCCCommitment
 
-# Multicodec prefix for "ed25519-pub" (0xed, varint) + 0x01 format byte, the
-# two bytes integrity-sdk's did.py prepends before base58btc-encoding a raw
-# Ed25519 public key into `publicKeyMultibase`. Stripped back off here.
+# Multicodec prefix for "ed25519-pub" (0xed, varint) + 0x01 format byte.
 _MULTICODEC_ED25519_PUB = bytes([0xED, 0x01])
+
+
+class _BoundSuiteVerifier:
+    """Binds a decoded `(SignatureSuite, pubkey_bytes)` pair to a `.verify(sig, msg)` contract."""
+
+    def __init__(self, suite: SignatureSuite, key_bytes: bytes):
+        self.suite = suite
+        self.key_bytes = key_bytes
+
+    def verify(self, signature_bytes: bytes, message: bytes) -> None:
+        if not self.suite.verify(self.key_bytes, message, signature_bytes):
+            raise InvalidSignature(f"{self.suite.suite_id} signature verification failed")
 
 
 class SignatureVerificationError(Exception):
@@ -92,51 +107,41 @@ def canonical_commitment_bytes(commitment: BCCCommitment) -> bytes:
     return jcs.canonicalize(payload)
 
 
-def public_key_from_commitment(commitment: BCCCommitment) -> Ed25519PublicKey:
+def public_key_from_commitment(commitment: BCCCommitment) -> Ed25519PublicKey | _BoundSuiteVerifier:
     """
-    Decode the agent's carried `agent_public_key` (multibase) AND verify it is
-    the key the DID commits to: `sha256(pubkey)` must equal the `agent_id`
-    fingerprint. This binding is what makes trusting a *carried* key safe — an
-    attacker can't substitute their own key without also finding a preimage
-    collision on the victim's DID fingerprint (infeasible for sha256).
-
-    Mirrors integrity-sdk's did.py: `publicKeyMultibase` = "z" +
-    base58btc(0xed 0x01 || raw_pubkey), and fingerprint = sha256(raw_pubkey).hex().
+    Decode the agent's carried `agent_public_key` (multibase) across all
+    registered Integrity cryptographic suites AND verify it is the exact key
+    the DID commits to (`compute_did_fingerprint == agent_id` suffix).
     """
     multibase = commitment.agent_public_key
     if not multibase.startswith("z"):
         raise SignatureVerificationError("agent_public_key must be multibase base58btc ('z'-prefixed)")
     try:
-        decoded = base58.b58decode(multibase[1:])
-    except Exception as exc:  # base58 raises ValueError on bad input
-        raise SignatureVerificationError(f"agent_public_key is not valid base58: {exc}") from exc
-    if not decoded.startswith(_MULTICODEC_ED25519_PUB):
-        raise SignatureVerificationError("agent_public_key is not multicodec-tagged as ed25519-pub")
-    key_bytes = decoded[len(_MULTICODEC_ED25519_PUB):]
-    if len(key_bytes) != 32:
-        raise SignatureVerificationError(f"decoded public key must be 32 bytes, got {len(key_bytes)}")
+        suite, key_bytes = decode_multibase_pubkey(multibase)
+    except ValueError as exc:
+        raise SignatureVerificationError(f"agent_public_key is invalid: {exc}") from exc
 
-    # The load-bearing binding: this key must be the one agent_id commits to.
+    # The load-bearing binding: this key + suite must be the exact one agent_id commits to.
     fingerprint = commitment.agent_id.removeprefix("did:integrity:")
-    if hashlib.sha256(key_bytes).hexdigest() != fingerprint:
+    expected_fp = compute_did_fingerprint(key_bytes, suite.suite_id)
+    if expected_fp != fingerprint:
         raise SignatureVerificationError(
-            "agent_public_key does not match agent_id: sha256(pubkey) != DID fingerprint "
-            "(a carried key that isn't the one the DID commits to is a substitution attempt)"
+            "agent_public_key does not match agent_id: DID fingerprint mismatch "
+            "(a carried key that isn't the one the DID commits to is a substitution or suite-downgrade attempt)"
         )
 
-    try:
-        return Ed25519PublicKey.from_public_bytes(key_bytes)
-    except Exception as exc:
-        raise SignatureVerificationError(f"agent_public_key is not a valid Ed25519 public key: {exc}") from exc
+    if suite.suite_id == "ed25519":
+        try:
+            return Ed25519PublicKey.from_public_bytes(key_bytes)
+        except Exception as exc:
+            raise SignatureVerificationError(f"agent_public_key is not a valid Ed25519 public key: {exc}") from exc
+    return _BoundSuiteVerifier(suite, key_bytes)
 
 
 def verify_commitment_signature(commitment: BCCCommitment) -> None:
     """
     Raises SignatureVerificationError if the signature doesn't check out.
-    Callers MUST treat this as a hard deny (fail closed) -- an
-    unverifiable signature means we cannot trust that `agent_id` actually
-    authored this commitment, which is the entire basis for every
-    downstream check (circuit breaker, BAA, policy).
+    Callers MUST treat this as a hard deny (fail closed).
     """
     public_key = public_key_from_commitment(commitment)
     message = canonical_commitment_bytes(commitment)
@@ -148,4 +153,4 @@ def verify_commitment_signature(commitment: BCCCommitment) -> None:
     try:
         public_key.verify(signature_bytes, message)
     except InvalidSignature as exc:
-        raise SignatureVerificationError("Ed25519 signature does not match commitment fields") from exc
+        raise SignatureVerificationError("signature does not match commitment fields") from exc

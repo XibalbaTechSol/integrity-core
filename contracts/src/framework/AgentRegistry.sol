@@ -7,6 +7,7 @@ import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {SignatureChecker} from "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol";
 import {DomainRegistry} from "./DomainRegistry.sol";
 import {IEd25519Verifier} from "./IEd25519Verifier.sol";
+import {CryptoSuiteRegistry} from "./CryptoSuiteRegistry.sol";
 import {IAccountVerifier} from "../wallet/IAccountVerifier.sol";
 import {IntegrityHook, IERC7579Account} from "../wallet/IntegrityHook.sol";
 
@@ -37,9 +38,13 @@ contract AgentRegistry is AccessControl, EIP712 {
 
     uint8 public constant PROOF_ATTESTATION = 1;
     uint8 public constant PROOF_ED25519 = 2;
+    uint8 public constant PROOF_MODULAR_SUITE = 3;
 
     bytes32 public constant REGISTER_AGENT_TYPEHASH = keccak256(
         "RegisterAgent(bytes32 pubkey,address guardian,address actor,bytes32 domainId,bytes32 uriHash,uint256 deadline)"
+    );
+    bytes32 public constant REGISTER_MODULAR_TYPEHASH = keccak256(
+        "RegisterModularAgent(uint8 algId,bytes32 fingerprint,address guardian,address actor,bytes32 domainId,bytes32 uriHash,uint256 deadline)"
     );
     bytes32 public constant BIND_ACTOR_TYPEHASH =
         keccak256("BindActor(bytes32 fingerprint,address actor,uint256 deadline)");
@@ -63,8 +68,12 @@ contract AgentRegistry is AccessControl, EIP712 {
     address public trustConfig;
     /// @notice Proof kind 2 verifier. Zero = kind 2 disabled.
     IEd25519Verifier public ed25519Verifier;
+    /// @notice Pluggable multi-algorithm verifier registry + deprecation circuit-breaker (SPEC §3.8).
+    CryptoSuiteRegistry public cryptoSuiteRegistry;
 
     mapping(bytes32 fingerprint => AgentRecord) private _records;
+    /// @notice Cryptographic suite `algId` for each registered fingerprint (0x01 for legacy Ed25519).
+    mapping(bytes32 fingerprint => uint8 algId) public suiteOf;
     /// @notice The fingerprint an actor is currently bound to (0 = none).
     mapping(address actor => bytes32 fingerprint) public agentOf;
     /// @notice The fingerprint that first bound an actor. An actor can never serve another agent,
@@ -85,7 +94,16 @@ contract AgentRegistry is AccessControl, EIP712 {
     event AttesterAdded(address indexed attester);
     event AttesterRemoved(address indexed attester);
     event Ed25519VerifierSet(address indexed verifier);
+    event CryptoSuiteRegistrySet(address indexed suiteRegistry);
     event TrustConfigSet(address indexed trustConfig);
+    event ModularAgentRegistered(
+        bytes32 indexed fingerprint,
+        uint8 indexed algId,
+        address indexed guardian,
+        address actor,
+        bytes32 domainId,
+        uint8 proofKind
+    );
 
     error DeadlineExpired();
     error ZeroPubkey();
@@ -140,6 +158,11 @@ contract AgentRegistry is AccessControl, EIP712 {
     function setEd25519Verifier(address v) external onlyRole(DEFAULT_ADMIN_ROLE) {
         ed25519Verifier = IEd25519Verifier(v);
         emit Ed25519VerifierSet(v);
+    }
+
+    function setCryptoSuiteRegistry(address r) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        cryptoSuiteRegistry = CryptoSuiteRegistry(r);
+        emit CryptoSuiteRegistrySet(r);
     }
 
     function setTrustConfig(address cfg) external onlyRole(DEFAULT_ADMIN_ROLE) {
@@ -205,11 +228,95 @@ contract AgentRegistry is AccessControl, EIP712 {
         r.uri = uri;
         r.registeredAt = uint64(block.timestamp);
         r.proofKind = proofKind;
+        suiteOf[fingerprint] = 0x01; // ALG_ED25519
 
         if (actor != address(0)) {
             _bindActor(fingerprint, r, actor, deadline, actorConsent);
         }
         emit AgentRegistered(fingerprint, guardian, actor, domainId, proofKind);
+    }
+
+    /// @notice The EIP-712 digest signed for modular post-quantum / hybrid registration (SPEC §3.8).
+    function registerModularDigest(
+        uint8 algId,
+        bytes32 fingerprint,
+        address guardian,
+        address actor,
+        bytes32 domainId,
+        string calldata uri,
+        uint256 deadline
+    ) public view returns (bytes32) {
+        return _hashTypedDataV4(
+            keccak256(
+                abi.encode(
+                    REGISTER_MODULAR_TYPEHASH,
+                    algId,
+                    fingerprint,
+                    guardian,
+                    actor,
+                    domainId,
+                    keccak256(bytes(uri)),
+                    deadline
+                )
+            )
+        );
+    }
+
+    /// @notice Register an agent using any governance-configured cryptographic suite (`algId` in
+    /// `CryptoSuiteRegistry`, e.g. `0x10` NIST ML-DSA-65 or `0x20` Hybrid `Ed25519 + ML-DSA-65`).
+    /// Supports `PROOF_ATTESTATION` (Oracle co-signature after off-chain PQC verification) and
+    /// `PROOF_MODULAR_SUITE` (direct on-chain `ISignatureVerifier` verification). Reverts if
+    /// `cryptoSuiteRegistry` is unset or if `algId` has been deprecated by the circuit breaker.
+    function registerModular(
+        uint8 algId,
+        bytes calldata rawPubkey,
+        address guardian,
+        address actor,
+        bytes32 domainId,
+        string calldata uri,
+        uint256 deadline,
+        uint8 proofKind,
+        bytes calldata proof,
+        bytes calldata actorConsent
+    ) external returns (bytes32 fingerprint) {
+        if (block.timestamp > deadline) revert DeadlineExpired();
+        if (rawPubkey.length == 0) revert ZeroPubkey();
+        if (guardian == address(0)) revert ZeroGuardian();
+        CryptoSuiteRegistry csr = cryptoSuiteRegistry;
+        if (address(csr) == address(0)) revert ProofKindDisabled();
+
+        // Validates `algId` is configured, not deprecated, and `rawPubkey.length` matches suite spec.
+        fingerprint = csr.fingerprintOf(algId, rawPubkey);
+        if (_records[fingerprint].registeredAt != 0) revert AlreadyRegistered(fingerprint);
+
+        bytes32 digest = registerModularDigest(algId, fingerprint, guardian, actor, domainId, uri, deadline);
+        if (proofKind == PROOF_ATTESTATION) {
+            (address signer, ECDSA.RecoverError err,) = ECDSA.tryRecover(digest, proof);
+            if (err != ECDSA.RecoverError.NoError || !hasRole(ATTESTER_ROLE, signer)) revert InvalidProof();
+        } else if (proofKind == PROOF_MODULAR_SUITE) {
+            if (!csr.verifySuiteSignature(algId, rawPubkey, digest, proof)) revert InvalidProof();
+        } else {
+            revert UnknownProofKind(proofKind);
+        }
+
+        if (domainId != bytes32(0) && !domainRegistry.canJoin(domainId, guardian)) {
+            revert DomainJoinNotAllowed(domainId);
+        }
+
+        AgentRecord storage r = _records[fingerprint];
+        r.pubkey = algId == 0x01 && rawPubkey.length == 32 ? bytes32(rawPubkey) : fingerprint;
+        r.guardian = guardian;
+        r.domainId = domainId;
+        r.uri = uri;
+        r.registeredAt = uint64(block.timestamp);
+        r.proofKind = proofKind;
+        suiteOf[fingerprint] = algId;
+
+        if (actor != address(0)) {
+            _bindActor(fingerprint, r, actor, deadline, actorConsent);
+        }
+        emit AgentRegistered(fingerprint, guardian, actor, domainId, proofKind);
+        emit ModularAgentRegistered(fingerprint, algId, guardian, actor, domainId, proofKind);
     }
 
     // ── Guardian-only ────────────────────────────────────────────────────────

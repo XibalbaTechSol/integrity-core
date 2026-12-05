@@ -45,7 +45,7 @@ drifted to a stale `88/201 (43%)` before the 2026-10-06 refresh.
 | B7 Revenue-facing exports | Not started (0/3) | Vanta and OCSF exports remain open. |
 | Gate B-local | Partial (4/16) | The four checked items are the two Jev trace criteria and the two pack criteria. Enforcement, evidence, data-boundary, tenancy and resilience criteria are open. |
 | AIS closed loop | Partial | Scoring half: multiplicative reward is canonical in the SDK and Oracle (#205); the control zone is judged against the agent's tier under a selectable zone policy, default `per_tier` (`AIS_ZONE_POLICY`). Enforcement half, both default-off: BCC zone gate (#206) and Shield gate zone mask with a sensor-silence fault (xibalba-shield#92). Local scorer: `integrity_sdk.core.ais_local` computes a compliance-only AIS and zone from a gate's own receipts (L0, no Oracle). Open: no deployed gate has a mode switched on; Shield's gate uses it as `--zone-provider ais` (xibalba-shield#93), closing the loop at L0; Shield observations are not an AIS input. |
-| Phase C | In progress (1/42) | The Jev approval boundary is verified; kernel mediation, accounts/registration, verified memory, testnet cutover and remaining production trust gates are open. |
+| Phase C | In progress (1/42) | The Jev approval boundary is verified; modular crypto-agility (`ed25519`, NIST FIPS 204 `ml-dsa-44`/`65`/`87`, composite `hybrid-ed25519-ml-dsa-65`, `CryptoSuiteRegistry.sol` circuit-breaker; [`ADR-0003`](docs/adr/ADR-0003-modular-crypto-agility.md)) is shipped in source across SDK, CLI, BCC, Oracle, and contracts; kernel mediation, accounts/registration, verified memory, testnet cutover and remaining production trust gates are open. |
 
 ## Product boundaries
 
@@ -70,6 +70,9 @@ drifted to a stale `88/201 (43%)` before the 2026-10-06 refresh.
   incompatible decisions; no-match behavior is pack-declared.
 - Agent private keys are kept outside harness roots; the root DID file is public identity
   material. See `integrity_sdk/did.py` and the execution-plan identity decision.
+- Modular cryptographic suites (`integrity_sdk.crypto.suites`, Oracle `crypto::suites`,
+  `CryptoSuiteRegistry.sol`) decouple packs, receipts, DIDs, and BCC commitments from fixed
+  Ed25519 lengths while preserving 100% backward compatibility with existing v1 DIDs.
 - Documentation TOCs pass `python3 scripts/wiki_toc.py --check` for all 35 canonical wiki pages.
 
 ## Open boundaries

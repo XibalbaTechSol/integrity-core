@@ -190,8 +190,13 @@ class BCCCommitment(BaseModel):
     @field_validator("signature")
     @classmethod
     def _sig_shape(cls, v: str) -> str:
-        if not _HEX_SIG.match(v) or len(v) != 2 + 128:  # 0x + 64 bytes hex for Ed25519
-            raise ValueError("signature must be 0x-prefixed 64-byte hex (Ed25519)")
+        from integrity_sdk.crypto.suites import list_suites
+
+        valid_hex_lengths = {2 + 2 * s.signature_bytes for s in list_suites()}
+        if not _HEX_SIG.match(v) or len(v) not in valid_hex_lengths:
+            raise ValueError(
+                "signature must be 0x-prefixed hex matching a registered Integrity signature suite length"
+            )
         return v
 
 

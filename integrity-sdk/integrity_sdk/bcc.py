@@ -203,7 +203,11 @@ def build_bcc_commitment(
         "nonce": nonce,
         "timestamp": timestamp_ms,
         "covered_entity_address": covered_entity_address,
-        "agent_public_key": public_key_multibase(keypair.public_bytes()),
+        "agent_public_key": (
+            keypair.public_key_multibase()
+            if hasattr(keypair, "public_key_multibase")
+            else public_key_multibase(keypair.public_bytes())
+        ),
         "intent_rationale": rationale,
         "chain_id": chain_id,
         "verifying_contract": verifying_contract,
@@ -237,12 +241,16 @@ def build_bcc_commitment(
     return commitment
 
 
-def verify_bcc_commitment(commitment: Dict[str, Any], pubkey_bytes: bytes) -> bool:
+def verify_bcc_commitment(
+    commitment: Dict[str, Any],
+    pubkey_bytes: bytes | None = None,
+    *,
+    suite: str = "ed25519",
+) -> bool:
     """
     Independently re-derive the signed payload from `commitment` and check
-    the Ed25519 signature. Used by tests (and available to any caller that
-    wants a local sanity check before round-tripping to bcc_middleware,
-    which is the authoritative verifier in production).
+    its signature. Supports both explicit `pubkey_bytes` (with `suite`) and
+    automatic multibase suite/key recovery from `commitment["agent_public_key"]`.
     """
     sig_hex = commitment.get("signature", "")
     if not sig_hex.startswith("0x"):
@@ -252,13 +260,27 @@ def verify_bcc_commitment(commitment: Dict[str, Any], pubkey_bytes: bytes) -> bo
     except ValueError:
         return False
 
-    # The AOS post-signing fields (trace_id, span_id, agent_thought, token_count)
-    # are appended AFTER the signature is computed — they are NOT part of the
-    # signed payload. The public intent_rationale is now signed, while the legacy
-    # agent_thought alias remains post-signing for compatibility.
     _POST_SIGNING_FIELDS = {"signature", "trace_id", "span_id", "agent_thought", "token_count"}
     unsigned = {k: v for k, v in commitment.items() if k not in _POST_SIGNING_FIELDS}
-    return verify_signature(pubkey_bytes, canonical_json_bytes(unsigned), signature_bytes)
+    message = canonical_json_bytes(unsigned)
+    if pubkey_bytes is None:
+        from .crypto.suites import verify_with_multibase
+
+        multibase = commitment.get("agent_public_key", "")
+        return verify_with_multibase(multibase, message, signature_bytes)
+    # If `agent_public_key` carries a non-Ed25519 multicodec suite and caller left default suite,
+    # auto-detect from multibase while confirming `pubkey_bytes` matches!
+    multibase = commitment.get("agent_public_key")
+    if isinstance(multibase, str) and multibase.startswith("z") and suite == "ed25519":
+        from .crypto.suites import decode_multibase_pubkey
+
+        try:
+            detected_suite, decoded_pk = decode_multibase_pubkey(multibase)
+            if decoded_pk == pubkey_bytes:
+                return detected_suite.verify(pubkey_bytes, message, signature_bytes)
+        except ValueError:
+            pass
+    return verify_signature(pubkey_bytes, message, signature_bytes, suite=suite)
 
 def submit_commitment(commitment: Dict[str, Any], bcc_middleware_url: str) -> Dict[str, Any]:
     """
