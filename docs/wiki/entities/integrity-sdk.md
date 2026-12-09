@@ -1,7 +1,7 @@
 ---
 title: integrity-sdk
 created: 2026-07-07
-updated: 2026-11-14
+updated: 2026-12-09
 type: entity
 tags: [sdk, identity, metrics, infrastructure, policy-packs, control-layer, billing]
 confidence: high

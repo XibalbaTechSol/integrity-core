@@ -1,7 +1,7 @@
 ---
 title: contracts
 created: 2026-07-07
-updated: 2026-11-20
+updated: 2026-12-09
 type: entity
 tags: [layer-2, identity, tokenomics, compliance, control-layer, wallet-stack, erc8004]
 confidence: high

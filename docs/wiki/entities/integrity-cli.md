@@ -1,7 +1,7 @@
 ---
 title: integrity-cli
 created: 2026-07-07
-updated: 2026-11-15
+updated: 2026-12-09
 type: entity
 tags: [sdk, identity]
 confidence: high

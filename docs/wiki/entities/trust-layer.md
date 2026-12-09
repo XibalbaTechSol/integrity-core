@@ -1,7 +1,7 @@
 ---
 title: trust-layer
 created: 2026-11-11
-updated: 2026-11-20
+updated: 2026-12-09
 type: entity
 tags: [layer-2, tokenomics, staking, control-layer, security, singletons, wallet-stack]
 confidence: high
@@ -32,6 +32,17 @@ agent until governance acts. It is the slowest of the protocol's control loops a
 policy evaluation and signed receipts work without it.
 
 All trust layer contracts are canonical shared **singletons** keyed by agent address (`AgentRegistry`, `StakeVault`, `AISRegistry`, `ActionAnchor`, `PolicyRegistry`, `TrustConfig`). Both `SovereignAgent` and modular smart accounts running `IntegrityHook.sol` consume these views (`IAgentRegistryView`, `IAISRegistryView`, `IStakeVaultView`) directly to enforce bounds on-chain.
+
+### The Wallet & Session-Key Custody Invariant ($I_1$)
+
+Every ITK-capable agent operates under a single on-chain address:
+```text
+passport.agentWallet == AgentRegistry.actor(fingerprint) == Smart Wallet == StakeVault/AISRegistry key
+```
+- **Human Owner**: Controls full administration from a browser/hardware wallet (Safe owner / registry guardian).
+- **Agent Session Key**: Restricted EVM key stored locally in an Ethereum V3 encrypted keystore (`wallet.py`). It can only execute within human-configured limits and **cannot** remove hooks, raise caps, or sign EIP-1271 messages.
+- **IntegrityHook.sol (ERC-7579)**: Gating hook that verifies freeze status, AIS score floor, allowlists, and rolling-window spend limits.
+- **IntegrityGuard.sol**: Safe guard preventing owner execution paths from bypassing invariant checks.
 
 ## Table of contents
 
