@@ -84,8 +84,8 @@ python3 scripts/wiki_toc.py --check
 ---
 
 ## 6. Official Resources & Documentation
-- [System Specification](SPECIFICATION.md)
-- [Implementation Roadmap](IMPLEMENTATION_PLAN.md)
+- [System Specification](../SPECIFICATION.md)
+- [Implementation Roadmap](../IMPLEMENTATION_PLAN.md)
 - [Interface Contracts](INTERFACE_CONTRACT.md)
-- [Ecosystem Overview](docs/ecosystem/ECOSYSTEM.md)
-- [Wiki Index](docs/wiki/WIKI_INDEX.md)
+- [Ecosystem Overview](ecosystem/ECOSYSTEM.md)
+- [Wiki Index](wiki/WIKI_INDEX.md)
