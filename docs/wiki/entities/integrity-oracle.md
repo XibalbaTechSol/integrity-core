@@ -1,9 +1,9 @@
 ---
 title: integrity-oracle
 created: 2026-07-07
-updated: 2026-11-07
+updated: 2026-12-09
 type: entity
-tags: [infrastructure, metrics, layer-2, oracle, render, supabase]
+tags: [infrastructure, metrics, layer-2, oracle, render, supabase, python]
 confidence: high
 source_files:
   - integrity-oracle/scoring-core/src/lib.rs
@@ -25,6 +25,9 @@ source_files:
   - integrity-oracle/backend/migrations/0002_markets_and_judge.sql
   - integrity-oracle/backend/migrations/0003_agent_did_document.sql
   - integrity-oracle/backend/migrations/0021_otel_retention.sql
+  - integrity-oracle/python/integrity_oracle/scoring/ais.py
+  - integrity-oracle/python/integrity_oracle/crypto/suites.py
+  - integrity-oracle/python/integrity_oracle/config.py
   - deploy/render/oracle.render.yaml
   - deploy/render/supabase_timescale_shim.sql
 ---
@@ -35,7 +38,7 @@ Hosted in production on Render at [`https://integrity-oracle.onrender.com`](http
 
 ## Table of contents
 
-- [Workspace](#workspace)
+- [Workspace & Dual Implementations](#workspace-dual-implementations)
 - [HTTP API](#http-api)
   - [GET /v1/agent/{id}/telemetry, GET /v1/agent/{id}/traces](#get-v1-agent-id-telemetry-get-v1-agent-id-traces)
   - [GET /v1/markets, GET /v1/markets/{id} (§6.9)](#get-v1-markets-get-v1-markets-id-6-9)
@@ -59,13 +62,17 @@ Hosted in production on Render at [`https://integrity-oracle.onrender.com`](http
 - [Finality-bearing agent directory](#finality-bearing-agent-directory)
 - [State](#state)
 
-## Workspace
+## Workspace & Dual Implementations
 
-- **`scoring-core`** — dependency-free; the **one** place the AIS formula is
-  computed. Everyone else reads the HTTP API.
-- **`backend`** — Axum server, sqlx persistence, Redis rate limiting,
-  `bb verify` ZK verification, Merkle building, and the `alloy` on-chain read
-  client.
+The Oracle codebase supports both the live Rust service and an active phased Python port (`integrity-oracle/python/`):
+
+- **`integrity-oracle/scoring-core` (Rust)** — dependency-free; the original reference implementation of the AIS formula.
+- **`integrity-oracle/backend` (Rust)** — Axum server, sqlx persistence, Redis rate limiting, `bb verify` ZK verification, Merkle building, and the `alloy` on-chain read client.
+- **`integrity-oracle/python` (Python 3.12, `uv`)** — Phased 1:1 port of the oracle stack:
+  - **Phase 1 [MERGED, PR #254]**: 1:1 mathematical parity for scoring-core (`integrity_oracle.scoring.ais` passing all zone/reward/token vectors), modular crypto (`integrity_oracle.crypto` with RFC 8785 JCS, Ed25519, EIP-191, NIST FIPS 204 ML-DSA-44/65/87, and hybrid post-quantum), Merkle tree, AWS Nitro attestation, and domain modules (`config`, `error`, `phi`, `identity`, `span_schema`, `trace_tree`, `vc`, `derive`, `erc8004`, `anchor_coverage`).
+  - **Phase 2 [IN PROGRESS]**: Async infrastructure (`db.py` asyncpg, `ratelimit.py` Redis, `chain.py` web3.py, `otlp.py` protobuf, `stream.py` SSE, KYC/verification/reconciliation).
+  - **Phase 3 [PLANNED]**: FastAPI HTTP surface (`handlers.py`, `routes.py`, `middleware.py`, `openapi.py`, `main.py`).
+  - **Phase 4 [PLANNED]**: Deployment cutover (Dockerfile, Render, docker-compose) and Rust retirement.
 
 ## HTTP API
 
