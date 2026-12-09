@@ -38,7 +38,7 @@ Hosted in production on Render at [`https://integrity-oracle.onrender.com`](http
 
 ## Table of contents
 
-- [Workspace](#workspace)
+- [Workspace & Dual Implementations](#workspace-dual-implementations)
 - [HTTP API](#http-api)
   - [GET /v1/agent/{id}/telemetry, GET /v1/agent/{id}/traces](#get-v1-agent-id-telemetry-get-v1-agent-id-traces)
   - [GET /v1/markets, GET /v1/markets/{id} (§6.9)](#get-v1-markets-get-v1-markets-id-6-9)

@@ -46,6 +46,7 @@ passport.agentWallet == AgentRegistry.actor(fingerprint) == Smart Wallet == Stak
 
 ## Table of contents
 
+  - [The Wallet & Session-Key Custody Invariant ($I1$)](#the-wallet-session-key-custody-invariant-i1)
 - [Contracts](#contracts)
 - [The gated execute path](#the-gated-execute-path)
 - [Why the gate cannot be unwired](#why-the-gate-cannot-be-unwired)
