@@ -105,3 +105,6 @@ class EventBroadcaster:
             except asyncio.QueueFull:
                 pass
         return count
+
+
+StreamBroadcaster = EventBroadcaster

@@ -97,3 +97,6 @@ async def connect_redis(url: str, timeout: float = 3.0) -> Optional[aioredis.Red
     except Exception as e:
         logger.warning("Redis unreachable at start-up (%s); rate limits are per-process", e)
         return None
+
+
+InMemoryRateLimiter = RateLimiter

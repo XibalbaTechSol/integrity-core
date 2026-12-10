@@ -423,3 +423,34 @@ def create_otlp_server(state: Any, port: int = 4317) -> grpc.aio.Server:
     )
     server.add_insecure_port(f"[::]:{port}")
     return server
+
+
+async def run_otlp_grpc_server(
+    addr: str,
+    db_pool: Any,
+    config: Any,
+    rate_limiter: Any = None,
+    stream_broadcaster: Any = None,
+) -> None:
+    """Runs the OTLP gRPC server until cancelled."""
+    from integrity_oracle.state import AppState
+
+    port = 4317
+    if ":" in addr:
+        try:
+            port = int(addr.split(":")[-1])
+        except ValueError:
+            pass
+
+    state = AppState(
+        db_pool=db_pool,
+        config=config,
+        rate_limiter=rate_limiter,
+        stream_broadcaster=stream_broadcaster,
+    )
+    server = create_otlp_server(state, port=port)
+    await server.start()
+    try:
+        await server.wait_for_termination()
+    finally:
+        await server.stop(grace=1.0)
