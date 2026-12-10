@@ -1,26 +1,58 @@
-"""Provider-neutral KYC receipt verification (port of `kyc.rs`)."""
+"""Provider-neutral KYC receipt verification.
+
+Matches kyc.rs.
+"""
 
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
-OPEN_SOURCE_ASSURANCE_PROFILE: str = "open_source_kyc_v1"
-MAX_RECEIPT_LIFETIME_DAYS: int = 365
+OPEN_SOURCE_ASSURANCE_PROFILE = "open_source_kyc_v1"
+MAX_RECEIPT_LIFETIME_DAYS = 365
 
 
-@dataclass(frozen=True)
+class KycError(Exception):
+    """KYC verification error."""
+
+
+class UnsupportedProfileError(KycError):
+    pass
+
+
+class IncompleteChecksError(KycError):
+    pass
+
+
+class InvalidSubjectReferenceError(KycError):
+    pass
+
+
+class NonceMismatchError(KycError):
+    pass
+
+
+class InvalidValidityError(KycError):
+    pass
+
+
+class BadSignatureError(KycError):
+    pass
+
+
+@dataclass
 class KycChecks:
     document_authenticity: bool
     biometric_liveness: bool
     sanctions_pep_screening: bool
 
 
-@dataclass(frozen=True)
+@dataclass
 class KycReceipt:
     provider: str
     opaque_subject_reference: str
@@ -32,50 +64,14 @@ class KycReceipt:
     signature: str
 
 
-class KycError(ValueError):
-    """Base error for KYC receipt verification."""
-
-
-class UnsupportedProfileError(KycError):
-    def __init__(self) -> None:
-        super().__init__("unsupported KYC assurance profile")
-
-
-class IncompleteChecksError(KycError):
-    def __init__(self) -> None:
-        super().__init__(
-            "complete KYC requires document authenticity, biometric liveness, "
-            "and sanctions/PEP screening"
-        )
-
-
-class InvalidSubjectReferenceError(KycError):
-    def __init__(self) -> None:
-        super().__init__("opaque subject reference must be 8-200 URL-safe characters")
-
-
-class NonceMismatchError(KycError):
-    def __init__(self) -> None:
-        super().__init__("receipt nonce does not match the active Oracle challenge")
-
-
-class InvalidValidityError(KycError):
-    def __init__(self) -> None:
-        super().__init__("receipt validity window is invalid, expired, or longer than 365 days")
-
-
-class BadSignatureError(KycError):
-    def __init__(self) -> None:
-        super().__init__("KYC receipt signature is malformed or invalid")
-
-
 def receipt_message(agent_did: str, receipt: KycReceipt) -> str:
+    """Canonical receipt message string matching kyc.rs."""
     return (
         f"integrity-kyc-receipt:v1:{agent_did}:{receipt.provider}:"
         f"{receipt.opaque_subject_reference}:{receipt.assurance_profile}:"
-        f"{int(receipt.checks.document_authenticity)}:"
-        f"{int(receipt.checks.biometric_liveness)}:"
-        f"{int(receipt.checks.sanctions_pep_screening)}:"
+        f"{1 if receipt.checks.document_authenticity else 0}:"
+        f"{1 if receipt.checks.biometric_liveness else 0}:"
+        f"{1 if receipt.checks.sanctions_pep_screening else 0}:"
         f"{int(receipt.verified_at.timestamp())}:{int(receipt.expires_at.timestamp())}:"
         f"{receipt.nonce}"
     )
@@ -86,54 +82,54 @@ def verify_receipt(
     agent_did: str,
     expected_nonce: str,
     provider_key: bytes,
-    now: datetime,
+    now: datetime | None = None,
 ) -> str:
+    """Verifies a KYC receipt and returns its sha256 fingerprint hex."""
+    if now is None:
+        now = datetime.now(timezone.utc)
+
     if receipt.assurance_profile != OPEN_SOURCE_ASSURANCE_PROFILE:
-        raise UnsupportedProfileError()
-    if not (
-        receipt.checks.document_authenticity
-        and receipt.checks.biometric_liveness
-        and receipt.checks.sanctions_pep_screening
+        raise UnsupportedProfileError("unsupported KYC assurance profile")
+
+    if (
+        not receipt.checks.document_authenticity
+        or not receipt.checks.biometric_liveness
+        or not receipt.checks.sanctions_pep_screening
     ):
-        raise IncompleteChecksError()
+        raise IncompleteChecksError(
+            "complete KYC requires document authenticity, biometric liveness, and sanctions/PEP screening"
+        )
 
     ref = receipt.opaque_subject_reference
-    if not (8 <= len(ref) <= 200) or not all(
-        c.isascii() and (c.isalnum() or c in "-_.:") for c in ref
-    ):
-        raise InvalidSubjectReferenceError()
+    if len(ref) < 8 or len(ref) > 200 or not re.match(r"^[a-zA-Z0-9_\-\.:]+$", ref):
+        raise InvalidSubjectReferenceError("opaque subject reference must be 8-200 URL-safe characters")
 
     if receipt.nonce != expected_nonce:
-        raise NonceMismatchError()
+        raise NonceMismatchError("receipt nonce does not match the active Oracle challenge")
 
     if (
         receipt.verified_at > now + timedelta(minutes=5)
         or receipt.expires_at <= now
         or receipt.expires_at <= receipt.verified_at
-        or (receipt.expires_at - receipt.verified_at) > timedelta(days=MAX_RECEIPT_LIFETIME_DAYS)
+        or receipt.expires_at - receipt.verified_at > timedelta(days=MAX_RECEIPT_LIFETIME_DAYS)
     ):
-        raise InvalidValidityError()
+        raise InvalidValidityError("receipt validity window is invalid, expired, or longer than 365 days")
 
-    message = receipt_message(agent_did, receipt)
-    try:
-        vk = Ed25519PublicKey.from_public_bytes(provider_key)
-    except Exception as exc:
-        raise BadSignatureError() from exc
+    msg = receipt_message(agent_did, receipt)
+    sig_hex = receipt.signature
+    if sig_hex.startswith("0x") or sig_hex.startswith("0X"):
+        sig_hex = sig_hex[2:]
 
-    sig_hex = receipt.signature.removeprefix("0x")
     try:
         sig_bytes = bytes.fromhex(sig_hex)
-    except ValueError as exc:
-        raise BadSignatureError() from exc
-    if len(sig_bytes) != 64:
-        raise BadSignatureError()
+        if len(sig_bytes) != 64:
+            raise BadSignatureError("signature must be 64 bytes")
+        pubkey = Ed25519PublicKey.from_public_bytes(provider_key)
+        pubkey.verify(sig_bytes, msg.encode("utf-8"))
+    except (ValueError, InvalidSignature) as e:
+        raise BadSignatureError("KYC receipt signature is malformed or invalid") from e
 
-    try:
-        vk.verify(sig_bytes, message.encode("utf-8"))
-    except InvalidSignature as exc:
-        raise BadSignatureError() from exc
-
-    h = hashlib.sha256()
-    h.update(message.encode("utf-8"))
-    h.update(sig_bytes)
-    return h.hexdigest()
+    hasher = hashlib.sha256()
+    hasher.update(msg.encode("utf-8"))
+    hasher.update(sig_bytes)
+    return hasher.hexdigest()

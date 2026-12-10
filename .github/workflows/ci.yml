@@ -126,6 +126,26 @@ jobs:
         if: steps.filter.outputs.skip != 'true'
         working-directory: integrity-oracle
 
+  oracle_python:
+    name: integrity-oracle-python (pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          version: ${{ env.UV_VERSION }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install dependencies
+        run: uv sync
+        working-directory: integrity-oracle/python
+      - name: Run Pytest suite
+        env:
+          DATABASE_URL: "postgresql://localhost/test"
+        run: uv run pytest
+        working-directory: integrity-oracle/python
+
   sdk:
     name: integrity-sdk (pytest)
     runs-on: ubuntu-latest

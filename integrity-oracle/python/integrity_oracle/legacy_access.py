@@ -1,47 +1,58 @@
-"""Caller evidence middleware for legacy routes scheduled for removal (port of `legacy_access.rs`)."""
+"""Caller evidence for routes scheduled for removal.
+
+Matches Rust backend/src/legacy_access.rs.
+Emits a WARNING log line per hit for deprecated legacy endpoints (e.g. POST /v1/agent/register).
+"""
 
 from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from typing import Callable
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
+from starlette.responses import Response
 
-from fastapi import Request, Response
+logger = logging.getLogger("legacy_route")
 
-TARGET: str = "legacy_route"
-MAX_HEADER_LEN: int = 200
-
-legacy_logger = logging.getLogger(TARGET)
+MAX_HEADER_LEN = 200
 
 
-def _header_str(req: Request, name: str) -> str:
-    val = req.headers.get(name)
+def header_str(request: Request, name: str) -> str:
+    val = request.headers.get(name)
     if val is None:
         return "-"
     return val[:MAX_HEADER_LEN]
 
 
-async def log_legacy_hit(
-    request: Request,
-    call_next: Callable[[Request], Awaitable[Response]],
-) -> Response:
-    started = time.monotonic()
-    method = request.method
-    path = request.url.path
-    user_agent = _header_str(request, "user-agent")
-    xff = _header_str(request, "x-forwarded-for")
-    client = xff.split(",", 1)[0].strip() or "-"
+class LegacyAccessMiddleware(BaseHTTPMiddleware):
+    """Middleware to log hits to legacy endpoints."""
 
-    response = await call_next(request)
-    latency_ms = int((time.monotonic() - started) * 1000)
+    def __init__(self, app, legacy_paths: set[str] | None = None):
+        super().__init__(app)
+        self.legacy_paths = legacy_paths or {"/v1/agent/register"}
 
-    legacy_logger.warning(
-        "legacy route hit method=%s path=%s status=%d latency_ms=%d user_agent=%s client=%s",
-        method,
-        path,
-        response.status_code,
-        latency_ms,
-        user_agent,
-        client,
-    )
-    return response
+    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+        path = request.url.path
+        if path not in self.legacy_paths:
+            return await call_next(request)
+
+        started = time.perf_counter()
+        method = request.method
+        user_agent = header_str(request, "user-agent")
+        x_forwarded_for = header_str(request, "x-forwarded-for")
+        client = x_forwarded_for.split(",")[0].strip() if x_forwarded_for != "-" else "-"
+
+        response = await call_next(request)
+
+        latency_ms = int((time.perf_counter() - started) * 1000)
+        logger.warning(
+            "legacy route hit: method=%s path=%s status=%d latency_ms=%d user_agent=%s client=%s",
+            method,
+            path,
+            response.status_code,
+            latency_ms,
+            user_agent,
+            client,
+        )
+        return response
