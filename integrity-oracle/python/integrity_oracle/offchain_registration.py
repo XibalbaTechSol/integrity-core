@@ -1,0 +1,236 @@
+"""Off-chain agent registration: proof of possession without gas.
+
+Matches offchain_registration.rs.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import time
+
+from integrity_oracle.crypto import canonical_json_bytes
+from integrity_oracle.crypto.ed25519 import Ed25519Error, verify_ed25519_signature
+from integrity_oracle.crypto.suites import (
+    SuiteError,
+    SuiteKind,
+    compute_did_fingerprint,
+    decode_multibase_pubkey,
+    verify_raw,
+)
+
+DOMAIN = "integrity.agent.register.offchain.v1"
+MODULAR_DOMAIN = "integrity.agent.register.offchain.v2"
+DID_PREFIX = "did:integrity:"
+MAX_SKEW_SECS = 300
+OFFCHAIN_TIER = 1
+
+
+class ProofError(Exception):
+    """Off-chain registration proof error."""
+
+
+class MalformedDidError(ProofError):
+    pass
+
+
+class MalformedPubkeyError(ProofError):
+    pass
+
+
+class DidKeyMismatchError(ProofError):
+    pass
+
+
+class StaleError(ProofError):
+    pass
+
+
+class MalformedSignatureError(ProofError):
+    pass
+
+
+from pydantic import BaseModel, Field
+
+
+class BadSignatureError(ProofError):
+    pass
+
+
+class OffchainRegisterRequest(BaseModel):
+    """Request model for off-chain registration."""
+
+    did: str
+    ed25519_pubkey_hex: str = ""
+    pubkey_multibase: str | None = None
+    timestamp: int = 0
+    signature: str = ""
+    did_document: dict | None = None
+    handle: str | None = None
+
+
+async def precheck_offchain_registration(
+    limiter: any,
+    limit_per_minute: int,
+    req: OffchainRegisterRequest,
+    now: int,
+) -> bytes:
+    """Run rate limiting, handle validation, and signature verification."""
+    from integrity_oracle.error import (
+        BadRequestError,
+        ProofRejectedError,
+        RateLimitedError,
+    )
+
+    if limiter is not None:
+        bucket = now // 60
+        count = await limiter.hit("ratelimit:register:offchain", bucket)
+        if count > limit_per_minute:
+            raise RateLimitedError("Registration rate limit exceeded")
+
+    if req.handle:
+        from integrity_oracle.handlers.xns import validate_xns_handle
+        try:
+            validate_xns_handle(req.handle)
+        except Exception as exc:
+            raise BadRequestError(str(exc))
+
+    try:
+        if req.pubkey_multibase:
+            return verify_modular_proof(
+                req.did,
+                req.pubkey_multibase,
+                req.timestamp,
+                req.signature,
+                now=now,
+            )
+        else:
+            return verify_proof(
+                req.did,
+                req.ed25519_pubkey_hex,
+                req.timestamp,
+                req.signature,
+                now=now,
+            )
+    except ProofError as e:
+        raise ProofRejectedError(str(e))
+
+
+
+def normalize_hex(h: str) -> str:
+    """Lowercase, 0x-stripped hex string."""
+    if h.startswith("0x") or h.startswith("0X"):
+        h = h[2:]
+    return h.lower()
+
+
+def signing_message(did: str, pubkey_hex: str, timestamp: int) -> bytes:
+    """The canonical RFC 8785 JSON bytes a client signs."""
+    return canonical_json_bytes(
+        {
+            "did": did,
+            "domain": DOMAIN,
+            "ed25519_pubkey_hex": normalize_hex(pubkey_hex),
+            "timestamp": timestamp,
+        }
+    )
+
+
+def modular_signing_message(did: str, pubkey_multibase: str, timestamp: int) -> bytes:
+    """The canonical RFC 8785 JSON bytes a modular-suite client signs."""
+    return canonical_json_bytes(
+        {
+            "did": did,
+            "domain": MODULAR_DOMAIN,
+            "pubkey_multibase": pubkey_multibase,
+            "timestamp": timestamp,
+        }
+    )
+
+
+def verify_proof(
+    did: str,
+    pubkey_hex: str,
+    timestamp: int,
+    signature_hex: str,
+    now: int | None = None,
+) -> bytes:
+    """Verifies an off-chain registration proof and returns raw 32-byte pubkey."""
+    if now is None:
+        now = int(time.time())
+
+    if not did.startswith(DID_PREFIX):
+        raise MalformedDidError("did must start with 'did:integrity:'")
+
+    fingerprint = did[len(DID_PREFIX) :]
+    if len(fingerprint) != 64 or not all(c in "0123456789abcdef" for c in fingerprint):
+        raise MalformedDidError("did must contain 64 lowercase hex characters")
+
+    pubkey_norm = normalize_hex(pubkey_hex)
+    try:
+        pubkey = bytes.fromhex(pubkey_norm)
+    except ValueError as e:
+        raise MalformedPubkeyError("invalid pubkey hex") from e
+
+    if len(pubkey) != 32:
+        raise MalformedPubkeyError("ed25519 pubkey must be 32 bytes")
+
+    if hashlib.sha256(pubkey).hexdigest() != fingerprint:
+        raise DidKeyMismatchError("did does not match sha256(ed25519_pubkey)")
+
+    if abs(now - timestamp) > MAX_SKEW_SECS:
+        raise StaleError(f"timestamp is outside the accepted {MAX_SKEW_SECS}s window")
+
+    msg = signing_message(did, pubkey_norm, timestamp)
+    try:
+        valid = verify_ed25519_signature(msg, signature_hex, pubkey_norm)
+        if not valid:
+            raise BadSignatureError("signature does not verify")
+        return pubkey
+    except Ed25519Error as e:
+        raise MalformedSignatureError("malformed signature") from e
+
+
+def verify_modular_proof(
+    did: str,
+    pubkey_multibase: str,
+    timestamp: int,
+    signature_hex: str,
+    now: int | None = None,
+) -> bytes:
+    """Verifies a modular-suite off-chain registration proof."""
+    if now is None:
+        now = int(time.time())
+
+    if not did.startswith(DID_PREFIX):
+        raise MalformedDidError("did must start with 'did:integrity:'")
+
+    fingerprint = did[len(DID_PREFIX) :]
+    if len(fingerprint) != 64 or not all(c in "0123456789abcdef" for c in fingerprint):
+        raise MalformedDidError("did must contain 64 lowercase hex characters")
+
+    try:
+        suite, multicodec_prefixed, raw_pubkey = decode_multibase_pubkey(pubkey_multibase)
+        expected_fp = compute_did_fingerprint(suite, raw_pubkey)
+    except Exception as e:
+        raise MalformedPubkeyError("cannot decode multibase pubkey") from e
+
+    if expected_fp != fingerprint:
+        raise DidKeyMismatchError("did does not match fingerprint")
+
+    if abs(now - timestamp) > MAX_SKEW_SECS:
+        raise StaleError(f"timestamp is outside the accepted {MAX_SKEW_SECS}s window")
+
+    sig_norm = normalize_hex(signature_hex)
+    try:
+        sig_bytes = bytes.fromhex(sig_norm)
+    except ValueError as e:
+        raise MalformedSignatureError("signature hex is invalid") from e
+
+    message = modular_signing_message(did, pubkey_multibase, timestamp)
+    try:
+        valid = verify_raw(suite, raw_pubkey, message, sig_bytes)
+        if not valid:
+            raise BadSignatureError("signature does not verify")
+        return raw_pubkey if suite == SuiteKind.ED25519 else multicodec_prefixed
+    except SuiteError as e:
+        raise MalformedSignatureError("verification error") from e

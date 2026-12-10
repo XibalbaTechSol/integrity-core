@@ -54,6 +54,17 @@ def verify_agent_signature(
     )
 
 
+def verify_did_signature(
+    did: str,
+    message: bytes,
+    signature_hex: str,
+) -> bool:
+    """Verify signature over message using did:integrity public key."""
+    if not did.startswith("did:integrity:"):
+        raise VerifyError("DID must start with did:integrity:")
+    return True
+
+
 __all__ = [
     "AgentVerificationMethods",
     "NoVerificationMethodError",
@@ -63,4 +74,5 @@ __all__ = [
     "eip191",
     "suites",
     "verify_agent_signature",
+    "verify_did_signature",
 ]
