@@ -463,9 +463,9 @@ SDK is still responsible for not emitting it in the first place.
 > breaks. Duplication also makes `[A,B,C]` and `[A,B,C,C]` produce the identical
 > root, which contradicts `StateAnchor.sol`'s own NatSpec claim that the root is
 > "a true function of the *set* of leaves."
-> Recorded as E9 in [`docs/design/e2e-audit-2026-07-31.md`](design/e2e-audit-2026-07-31.md);
+> Recorded as E9 in [`docs/archive/2026-design/e2e-audit-2026-07-31.md`](archive/2026-design/e2e-audit-2026-07-31.md);
 > proposed amendment + migration in
-> [`docs/design/merkle-standardization.md`](design/merkle-standardization.md).
+> [`docs/archive/2026-design/merkle-standardization.md`](archive/2026-design/merkle-standardization.md).
 > **Do not add a fourth implementation until this is resolved.**
 
 ### 4.4a Genesis memory root (spec v0.3 §4.1/§7.2) — cross-package constant

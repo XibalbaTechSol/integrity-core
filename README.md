@@ -65,7 +65,7 @@ integrity-core/
 │   ├── script/            # Deployment and migration scripts
 │   └── test/              # Foundry unit, fuzz, and integration tests
 ├── integrity-cli/         # Command-line interface (`integrity` CLI, DID, ERC-8004, keys)
-├── integrity-oracle/      # Rust Axum cryptographic attestation and state-sync oracle
+├── integrity-oracle/      # Python async FastAPI & OTLP gRPC oracle (with Rust Axum baseline)
 ├── integrity-sdk/         # Python client library (`integrity_sdk`) for agents & telemetry
 ├── packaging/             # Deployment configurations, systemd service units, Dockerfiles
 ├── packs/                 # Standard integrity verification and policy packs
@@ -104,7 +104,7 @@ This single repository contains six independently-versioned packages that form t
 |---|---|---|
 | `contracts/` | On-chain primitives: identity, registration (`AgentRegistry`), trust and reputation, HIPAA/healthcare vertical | 381 tests (CI run 43868689021, `afe3da79`); Base Sepolia genesis deployed |
 | `integrity-zkp/` | Real Noir/Barretenberg ZK circuit for intent binding and reputation boost | Real pipeline working locally; Base Sepolia verifier holds placeholder bytecode |
-| `integrity-oracle/` | Telemetry ingestion, deterministic AIS computation, on-chain reads, markets/leaderboard/governance APIs | 80 lib + 9 e2e tests locally; single-operator oracle |
+| `integrity-oracle/` | Telemetry ingestion, deterministic AIS computation, on-chain reads, markets/leaderboard/governance APIs | 120 Python async tests (100% parity across Phases 1-4) + 80 Rust lib tests; single-operator oracle |
 | `integrity-sdk/` | Agent library: identity, wallet, registration, telemetry, BCC, markets | 259 tests locally |
 | `integrity-cli/` | Developer CLI: standalone identity/wallet/registration reimplementation (not a wrapper around SDK) | 57 tests locally |
 | `bcc_middleware/` | Pre-execution policy gate, HIPAA BAA check, Merkle anchoring | 91 pytest + 28 OPA policy tests locally |
