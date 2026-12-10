@@ -195,6 +195,16 @@ async def create_pool(database_url: str, max_connections: int = 5) -> asyncpg.Po
     )
 
 
+async def close_pool(pool: asyncpg.Pool | None) -> None:
+    """Closes the connection pool."""
+    if pool is not None:
+        await pool.close()
+
+
+create_db_pool = create_pool
+close_db_pool = close_pool
+
+
 async def run_migrations(pool: asyncpg.Pool, migrations_dir: Path | str | None = None) -> None:
     """Executes SQL migrations interoperably with sqlx's _sqlx_migrations table."""
     if migrations_dir is None:
