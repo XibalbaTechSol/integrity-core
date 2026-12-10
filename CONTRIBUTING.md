@@ -36,7 +36,7 @@ Do not push directly to the default branch. Do not merge your own consequential 
 
 At minimum, run the checks documented in `README.md` and report the exact commands and results. If a check cannot run, state `executed, unverified` and explain why.
 
-Use [docs/CONTRIBUTOR_VALIDATION.md](docs/CONTRIBUTOR_VALIDATION.md) as the repository validation matrix: it lists focused and full commands, what each command needs, the expected result, and the relevant limitation for every layer.
+Use [docs/archive/2026-historical/CONTRIBUTOR_VALIDATION.md](docs/archive/2026-historical/CONTRIBUTOR_VALIDATION.md) as the repository validation matrix: it lists focused and full commands, what each command needs, the expected result, and the relevant limitation for every layer.
 
 ## Scope boundaries
 

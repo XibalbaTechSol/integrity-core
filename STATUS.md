@@ -87,4 +87,4 @@ The following are intentionally not implied by this summary:
 
 For detailed blockers, use [`PRODUCTION_GAPS.md`](PRODUCTION_GAPS.md),
 [`docs/adr/ADR-0002-mainnet-readiness.md`](docs/adr/ADR-0002-mainnet-readiness.md), the package source/tests, and the
-evidence cited by [`docs/EXECUTION_PLAN.md`](docs/EXECUTION_PLAN.md).
+evidence cited by [`docs/archive/2026-historical/EXECUTION_PLAN.md`](docs/archive/2026-historical/EXECUTION_PLAN.md) and [`docs/ecosystem/INTEGRITY_ECOSYSTEM_PLAN.md`](docs/ecosystem/INTEGRITY_ECOSYSTEM_PLAN.md).
