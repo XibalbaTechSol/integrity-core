@@ -582,6 +582,36 @@ def identity_list(
 # register (off-chain, gas-free; the v3 default)
 # --------------------------------------------------------------------------
 
+@app.command("init")
+def init(
+    folder: Optional[str] = typer.Option(
+        None, "--folder", help="Agent folder whose root receives agent.did.json (default: cwd)"
+    ),
+    name: str = typer.Option("default", "--name", help="Human label recorded in the DID file"),
+    guardian: Optional[str] = typer.Option(
+        None,
+        "--guardian",
+        help="Recovery authority DID. Omit for an anonymous agent: unrecoverable if every "
+        "subject-role key is lost.",
+    ),
+    memory_root: Optional[str] = typer.Option(
+        None, "--memory-root", help="32-byte hex memory root commitment (default: empty-vault genesis root)"
+    ),
+    json_output: bool = typer.Option(False, "--json", help=output.JSON_OPTION_HELP),
+):
+    """Create a v2 subject identity in this agent folder (no network, no gas).
+
+    Writes one public `agent.did.json` at the folder root holding the subject
+    identifier and its full key document, and four role-separated private keys to
+    the profile key store outside the folder, mode 0600. Next step: `integrity register`.
+    """
+    from . import subject_cmd
+
+    subject_cmd.init_subject(
+        folder=folder, name=name, guardian=guardian, memory_root=memory_root, json_output=json_output
+    )
+
+
 @app.command("register")
 def register(
     identity_name: str = typer.Option(
@@ -609,6 +639,11 @@ def register(
     deployments_file: Optional[str] = typer.Option(
         None, "--deployments-file", help="With --onchain: deployments JSON (env/config DEPLOYMENTS_FILE)"
     ),
+    v2: bool = typer.Option(
+        False, "--v2",
+        help="Register a v2 subject (identity init). Auto-detected when this folder has a "
+        "v2 agent.did.json.",
+    ),
     json_output: bool = typer.Option(False, "--json", help=output.JSON_OPTION_HELP),
 ):
     """
@@ -628,6 +663,15 @@ def register(
     4 contract revert (decoded name shown).
     """
     rep = output.Reporter("register", json_mode=json_output)
+
+    # v2 branch. A folder holding a v2 subject document registers through the subject
+    # routes: challenge, signed identity.register envelope, then persist. Legacy folders
+    # keep the legacy DID flow untouched, so this cannot silently change old behavior.
+    from . import subject_cmd
+
+    if v2 or subject_cmd.has_v2_identity():
+        subject_cmd.register_subject(oracle_url=oracle_url, json_output=json_output)
+        return
     if not json_output:
         rep.console = console
     if (confined or domain is not None) and not onchain:
