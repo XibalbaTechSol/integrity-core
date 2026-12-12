@@ -136,6 +136,16 @@ is what limits who can ask it. Its path rule and wire format are in §15.5.
 - `OPA_URL` — `http://localhost:8181` (bcc_middleware, sdk)
 - `BCC_MIDDLEWARE_URL` — `http://localhost:8000` (sdk, cli)
 - `ORACLE_URL` — `http://localhost:8080` (sdk, cli, bcc_middleware)
+- `CORTEX_URL` — `http://127.0.0.1:6769`, the SuperCortex engine the CLI's
+  `integrity memory` commands read and write (cli). Falls back to
+  `SUPERMEMORY_URL` when set, so an existing Supermemory-shaped environment
+  keeps working.
+- `CORTEX_TOKEN` — the engine principal token `integrity memory` presents (cli).
+  **No default, by design:** the token *is* the scope, so a guessable default
+  would silently bind a command to somebody's namespace. Falls back to
+  `SUPERMEMORY_API_KEY`. The engine maps the token to a fixed namespace list;
+  the CLI never sends a namespace, it sends `self` and the daemon resolves it
+  from the token's subject.
 - `USERAPI_URL` — `http://localhost:8090` (dashboard; integrity-userapi's own
   outbound calls to `ORACLE_URL` for agent data, never the reverse — see
   §6.10 on the backend split)
@@ -1843,3 +1853,29 @@ profile identifier or claim v3.2 conformance merely because a related mechanism 
 The next interface revision for any planned row must define a versioned schema, authority and
 replay domain, fail-closed behavior, conformance vectors, and migration rule before package code
 or documentation treats the surface as available.
+
+## 17. `integrity memory` (Cortex write/read for one subject, 2026-12-12)
+
+The third command in the identity v2 loop: `integrity init` creates a subject, `integrity register`
+proves possession to the Oracle, and `integrity memory` reads and writes that subject's Cortex
+memory.
+
+| Command | Request | Exit codes |
+|---|---|---|
+| `integrity memory add [TEXT] [--file PATH] [--id ID] [--title T]` | `POST {CORTEX_URL}/ns/self/document` with `content` and `metadata{subject, agent_id, source}` | 0 stored; 2 usage (no subject document, no token, empty content); 1 refused (401/403); 3 unreachable/5xx |
+| `integrity memory search QUERY [--limit N] [--mode hybrid\|memories\|combined\|lexical\|vector]` | `POST {CORTEX_URL}/ns/self/search` | 0 hits or no hits; 2 usage; 1 refused; 3 unreachable/5xx |
+
+- **There is no `--namespace` flag, and that is the contract.** A namespace argument is a label:
+  whatever the process passes is what it gets. The CLI reads the subject from the folder's
+  `agent.did.json`, sends the literal path segment `self`, and the engine resolves it to
+  `subject-<sha256(subject)[:32]>` from the authenticated token's principal. Guessing another
+  subject's namespace is refused by the engine with 403 naming the namespace that was attempted.
+  A regression test asserts that invoking the command with `--namespace` fails as a usage error.
+- **The token is the scope.** `CORTEX_TOKEN` (or `SUPERMEMORY_API_KEY`) must name a principal in the
+  engine's `principals.json`; that principal's namespace list decides what the command can reach.
+  Changing the token changes the corpus; nothing in argv does.
+- **Not signed.** A memory written here is attributable to the token's principal in the engine's
+  access log, but it is not a signed envelope, so nothing from this path may be presented as
+  `declared_intent`, Behavioral Commitment Chain evidence, or an anchored leaf.
+- **Boundary:** the engine enforces scope on the wire. It runs as the same Unix user as the agent, so
+  this is not isolation; see §17's engine-side description in `super-cortex`'s `docs/ENGINE.md`.
