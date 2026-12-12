@@ -1,0 +1,64 @@
+# Deploy Integrity Protocol Services to Cloud Run
+# Project: iconic-biplane-514311-t6
+# Region: us-central1
+
+# Service: bcc-middleware
+# Multi-container service with BCC Middleware (Python FastAPI) + OPA Sidecar (openpolicyagent/opa)
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: bcc-middleware
+  annotations:
+    run.googleapis.com/ingress: all
+    run.googleapis.com/launch-stage: BETA
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "2"
+        run.googleapis.com/execution-environment: gen2
+        run.googleapis.com/cpu-throttling: "true"
+    spec:
+      containers:
+        # Ingress container: bcc-middleware
+        - image: us-central1-docker.pkg.dev/iconic-biplane-514311-t6/integrity-protocol/bcc-middleware:latest
+          name: bcc-middleware
+          ports:
+            - containerPort: 8000
+          resources:
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          env:
+            - name: HOST
+              value: "0.0.0.0"
+            - name: OPA_URL
+              value: "http://127.0.0.1:8181"
+            - name: GCS_AUDIT_BUCKET
+              value: "integrity-audit-vault-iconic-biplane"
+            - name: BQ_DATASET
+              value: "integrity_telemetry"
+            - name: GCP_PROJECT
+              value: "iconic-biplane-514311-t6"
+            - name: LOG_LEVEL
+              value: "INFO"
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 10
+        # Sidecar container: Open Policy Agent
+        - image: openpolicyagent/opa:1.1.0-static
+          name: opa-sidecar
+          args:
+            - "run"
+            - "--server"
+            - "--addr=localhost:8181"
+            - "--log-level=info"
+          resources:
+            limits:
+              cpu: 500m
+              memory: 256Mi

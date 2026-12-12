@@ -1,0 +1,51 @@
+# Cloud Run manifest for Rust Oracle Backend with 127.0.0.1 Cloud SQL proxy host
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: integrity-oracle
+  annotations:
+    run.googleapis.com/ingress: all
+    run.googleapis.com/launch-stage: BETA
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "2"
+        run.googleapis.com/execution-environment: gen2
+        run.googleapis.com/cpu-throttling: "true"
+        run.googleapis.com/cloudsql-instances: iconic-biplane-514311-t6:us-central1:integrity-oracle-db
+    spec:
+      containers:
+        - image: us-central1-docker.pkg.dev/iconic-biplane-514311-t6/integrity-protocol/oracle-backend:latest
+          name: integrity-oracle
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+          env:
+            - name: HOST
+              value: "0.0.0.0"
+            - name: DATABASE_URL
+              value: "postgresql://postgres:yncOXOzbnrdz2RKPb0SEkArV@127.0.0.1:5432/integrity?host=/cloudsql/iconic-biplane-514311-t6:us-central1:integrity-oracle-db"
+            - name: RPC_URL
+              value: "https://sepolia.base.org"
+            - name: CHAIN_ID
+              value: "84532"
+            - name: DEPLOYMENTS_FILE
+              value: "/deployments.baseSepolia.json"
+            - name: TELEMETRY_RATE_LIMIT_PER_MINUTE
+              value: "600"
+            - name: PHI_BACKSTOP_MODE
+              value: "flag"
+            - name: AGENT_DIRECTORY_FINALIZED
+              value: "false"
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 10
