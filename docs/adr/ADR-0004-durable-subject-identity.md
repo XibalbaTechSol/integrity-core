@@ -1,7 +1,10 @@
 # ADR-0004: Durable subject identity (identity v2)
 
-Status: ACCEPTED for the four decisions below (2026-12-12). Identity core + Oracle subject
-routes + `integrity init`/`register` implemented on this branch. Not merged, not deployed.
+Status: ACCEPTED for the five decisions below (2026-12-12). Identity core, Oracle subject
+routes, and `integrity init` / `register` / `memory` are implemented and merged to `main`
+(integrity-core #260, #261, #262). Deployment of the Oracle subject routes is **unverified**:
+neither `http://localhost:8080` nor `https://integrity-oracle.onrender.com` answered when this
+was written, so whether a live database has migration `0028_subjects.sql` is unknown.
 Date: 2026-12-12
 Supersedes: nothing. Amends the identity sections of `docs/SPEC.md` v1.0.0 only if accepted.
 
@@ -133,9 +136,11 @@ verifiable; one canonical handle rule; open registration without a registrar.
 
 Costly and unresolved:
 
-- **Migration.** Every existing `did:integrity:<64-hex>` identity is key-identified.
-  A subject must be minted per existing agent and the old identifier recorded as a
-  legacy label on the subject. No credentials are rewritten; the mapping is append-only.
+- **Migration — none, by decision.** The first draft planned a subject minted per existing
+  `did:integrity:<64-hex>` identity plus a legacy label. The owner's 2026-12-12 decision (D5 below)
+  removes that work: no agent identity is registered on chain, and an Oracle directory row is a
+  recreatable record, not state that has to survive. Old key-DIDs stay parseable so old artifacts
+  still verify; nothing is back-mapped and no credentials are rewritten.
 - **Where the subject key lives.** Process-local enforcement is correctness, not
   isolation: an agent running under the same UID can read its own key, config, and
   database. Isolation requires a distinct-UID verifier or a jailed signer. This ADR does
@@ -176,7 +181,18 @@ Costly and unresolved:
    *chain-verified* — the memory root in a registration body is owner-signed but not
    chain-checked.
 
-## Implementation status (this branch)
+5. **Legacy — v2 is the standard, and no migration is built.** Decided by the owner on
+   2026-12-12. There is no agent identity on chain, and an Oracle registration is a directory
+   row that can simply be re-created, so there is nothing to migrate and no back-compat shim to
+   maintain. Consequences: (a) a key-derived `did:integrity:<64-hex>` remains parseable and is
+   still accepted where an artifact older than v2 already carries one, but it is never promoted
+   to a subject and never a valid target for a new memory scope, ownership record, or delegation;
+   (b) the legacy Oracle registration routes are deprecated and scheduled for removal, not
+   maintained in parallel; (c) existing Cortex namespaces are **not** re-owned by this decision —
+   which agent, if any, owns `agent-agy`'s 1759 memories is a data question decided separately,
+   and the engine denies an unlisted namespace rather than guessing.
+
+## Implementation status (merged to `main`)
 
 Built and tested:
 
@@ -193,6 +209,9 @@ Built and tested:
 - `integrity-oracle/backend/migrations/0028_subjects.sql` — `subjects`, `subject_nonces`
 - `integrity-cli/integrity_cli/subject_cmd.py` + `integrity init` — subject creation at a
   folder root, keys written outside it
+- `integrity-cli/integrity_cli/memory_cmd.py` + `integrity memory add/search` — reads and writes
+  this subject's Cortex memory; the CLI sends the namespace `self` and the engine resolves it from
+  the token's principal, so there is no namespace argument to point at another agent (#262)
 
 Measured: `integrity-sdk` 946 passed / 3 skipped, `integrity-oracle/python` 134 passed,
 `integrity-cli` 247 passed. Focused new tests: 28 (SDK), 13 (Oracle routes), 8 (CLI).

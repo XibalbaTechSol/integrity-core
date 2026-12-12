@@ -2,7 +2,7 @@
 title: Decentralized Identifier (DID) & 3-Tier Identity
 acronyms: [DID]
 created: 2026-07-07
-updated: 2026-11-20
+updated: 2026-12-12
 type: concept
 tags: [identity, cryptography, did, control-layer, erc8004, agent0]
 confidence: high
@@ -25,6 +25,17 @@ source_files:
 - [Tier 2: Modular ERC-8004 / Agent0 Public Passport](#tier-2-modular-erc-8004-agent0-public-passport)
 
 ## Overview
+
+> **v2 standard (2026-12-12).** The durable agent id is now a random, unlinkable **subject**,
+> `did:integrity:agent:<26 lowercase base32 chars>`, holding role-separated keys (`subject`,
+> `authorize`, `telemetry`, `device`). The key-derived `did:integrity:<64-hex>` form below is a
+> **verification-key fingerprint**, not a durable id: it is still parsed, and still verifies
+> artifacts that carry it, but it cannot be registered as a new identity, cannot be a memory scope,
+> and is never promoted to a subject. No migration maps old identifiers onto subjects; the owner's
+> 2026-12-12 decision is that v2 is the standard because no agent identity exists on chain and an
+> Oracle registration is a recreatable directory row. See [ADR-0004](../../adr/ADR-0004-durable-subject-identity.md),
+> `docs/SPEC.md` §3.3 (Amendment A4, `[PROPOSED]`), and `integrity init` / `integrity register` /
+> `integrity memory` in [integrity-cli](../entities/integrity-cli.md).
 
 An agent's on-protocol identity: an Ed25519 keypair expressed as a W3C DID document:
 

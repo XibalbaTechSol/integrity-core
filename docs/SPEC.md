@@ -167,6 +167,31 @@ a \in U = \{(\mathit{to}, \mathit{value}, \mathit{calldata}, \mathit{op})\}
 
 ### 3.3 Identity: The 3-Tier Identity and Actor Topology `[BUILT]`
 
+> **[PROPOSED] Amendment A4 — durable subject identity (v2), 2026-12-12.**
+> The owner has accepted the direction recorded in [`adr/ADR-0004-durable-subject-identity.md`](adr/ADR-0004-durable-subject-identity.md):
+> the durable agent id is a **random, unlinkable subject** —
+> `did:integrity:agent:<26 lowercase base32 chars>` (128 random bits) — holding role-separated
+> keys (`subject`, `authorize`, `telemetry`, `device`), so that key rotation preserves identity as
+> the constraint below requires. `IntegrityDid = "did:integrity:" || sha256(pubkey)` in the block
+> below is therefore **not** the v2 durable id: it is a verification-key fingerprint.
+>
+> Consequences, all `[PROPOSED]` until this amendment is reviewed and accepted:
+>
+> - Registration is the Oracle subject routes (`POST /v1/subject/challenge`, then a signed
+>   `identity.register` envelope). The legacy `POST /v1/agent/register` and
+>   `POST /v1/agent/register/offchain` key-DID flow is **deprecated** and scheduled for removal.
+> - No legacy migration is planned or required. Owner decision, 2026-12-12: no agent identity
+>   exists on chain, and an Oracle directory row is a recreatable record rather than state that
+>   must be preserved, so v2 is the standard and nothing is back-mapped.
+> - Key-derived `did:integrity:<64-hex>` identifiers remain **parseable** for verifying
+>   pre-existing artifacts and are reported as `legacy_key_did`, not silently promoted.
+> - A memory scope, an ownership record, or a delegation target MUST be a subject identifier —
+>   never a key identifier, never a handle.
+>
+> Implementation evidence: `integrity-sdk/integrity_sdk/identity/*`, the Oracle `subjects` routes
+> and migration `0028_subjects.sql`, `integrity init`, and `integrity memory`. This block does not
+> make the amendment normative; that requires the review gate in §9.
+
 Constraints MUST be keyed by a durable agent id, not a raw key.
 
 ```text

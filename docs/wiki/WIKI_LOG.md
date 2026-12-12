@@ -4433,3 +4433,19 @@ writeup: PRODUCTION_GAPS.md §18.
 - Ran `scripts/wiki_toc.py`, `scripts/wiki_linter.py`, and `scripts/check_docs.py` (0 errors, 0 orphans, 0 dead links).
 
 
+
+## [2026-12-12] decision | Identity v2 is the standard; no legacy migration is built
+
+- Owner decision: no agent identity exists on chain, and an Oracle registration is a recreatable
+  directory row, so v2 becomes the identity standard and nothing is back-mapped onto subjects.
+- `docs/adr/ADR-0004-durable-subject-identity.md`: status advanced to five accepted decisions, the
+  migration item replaced with decision D5 (legacy parseable, never registrable, never a scope),
+  and the implemented list extended with `integrity memory` (#262).
+- `docs/SPEC.md` §3.3 gained Amendment A4, marked `[PROPOSED]`: the durable agent id is
+  `did:integrity:agent:<26 base32>` and `IntegrityDid = "did:integrity:" || sha256(pubkey)` is a
+  verification-key fingerprint, not a durable id. The amendment is not normative until reviewed.
+- `docs/wiki/concepts/did.md`: v2 banner added so the page no longer reads as if the key-derived
+  form is the current standard.
+- Unverified, stated as such: neither `http://localhost:8080` nor
+  `https://integrity-oracle.onrender.com` answered, so deployment of migration
+  `0028_subjects.sql` is unknown. Existing Cortex namespaces are not re-owned by this decision.
