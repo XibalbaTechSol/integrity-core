@@ -39,7 +39,7 @@ from typing import Any, Final, Protocol
 from ..core.jcs import canonical_bytes, sha256_hex
 from ..crypto import verify_with_multibase
 from ..did import Keypair
-from .keys import KeyPolicyError, KeyRecord, KeyRole
+from .keys import ENVELOPE_TYPES, KeyPolicyError, KeyRecord, KeyRole, ROLE_PURPOSES
 
 ENVELOPE_VERSION: Final = "integrity.identity.envelope.v2"
 ENVELOPE_DOMAIN: Final = b"integrity.identity.envelope.v2\x00"
@@ -356,15 +356,12 @@ def verify_envelope(
     )
 
 
-_PURPOSES: Final[dict[KeyRole, frozenset[str]]] = {
-    KeyRole.SUBJECT: frozenset({"identity.rotate"}),
-    KeyRole.AUTHORIZE: frozenset({"action.authorize"}),
-    KeyRole.TELEMETRY: frozenset({"telemetry.span"}),
-    KeyRole.DEVICE: frozenset({"device.attest"}),
-}
+# Single source of truth: a role and the envelope types it may sign live together in
+# identity/keys.py. Duplicating the table here is how the two drift apart.
+_PURPOSES: Final[dict[KeyRole, frozenset[str]]] = ROLE_PURPOSES
 
 _ROLE_BY_PURPOSE: Final[dict[str, set[KeyRole]]] = {}
-for _role, _types in _PURPOSES.items():
+for _role, _types in ROLE_PURPOSES.items():
     for _t in _types:
         _ROLE_BY_PURPOSE.setdefault(_t, set()).add(_role)
 

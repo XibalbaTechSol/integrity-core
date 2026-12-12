@@ -12,6 +12,7 @@ from starlette.responses import JSONResponse
 
 from integrity_oracle.error import AppError, app_error_handler
 from integrity_oracle.handlers.agents import router as agents_router
+from integrity_oracle.handlers.subjects import router as subjects_router
 from integrity_oracle.handlers.ais import router as ais_router
 from integrity_oracle.handlers.audit import router as audit_router
 from integrity_oracle.handlers.shield import router as shield_router
@@ -70,6 +71,7 @@ def build_router(state: AppState) -> FastAPI:
 
     # Mount sub-routers
     app.include_router(agents_router)
+    app.include_router(subjects_router)
     app.include_router(xns_router)
     app.include_router(verification_router)
     app.include_router(telemetry_router)

@@ -27,6 +27,10 @@ dependencies = [
     "opentelemetry-proto>=1.32.0",
     "pyyaml>=6.0",
     "python-dotenv>=1.0.1",
+    # Identity v2 lives in the SDK: subjects, role-separated keys, signed envelopes.
+    # The Oracle verifies with the same code the CLI signs with, so there is exactly one
+    # implementation of the security primitive rather than two that can drift.
+    "integrity-sdk",
 ]
 
 [dependency-groups]
@@ -39,6 +43,14 @@ dev = [
 
 [project.scripts]
 oracle-backend = "integrity_oracle.main:cli"
+
+# Identity v2 primitives (subjects, keys, envelopes) are imported from the SDK by path
+# rather than reimplemented here, so the signer and the verifier cannot drift.
+[tool.uv.sources]
+integrity-sdk = { path = "../../integrity-sdk", editable = true }
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["integrity_oracle"]

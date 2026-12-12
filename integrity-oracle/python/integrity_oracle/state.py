@@ -20,6 +20,9 @@ class AppState:
     chain: ChainClient | None = None
     config: Config | None = None
     broadcaster: EventBroadcaster | None = None
+    # Identity v2 subject persistence. None means "build the Postgres-backed store from
+    # `pool`"; tests inject an in-memory store here instead of mocking asyncpg.
+    subject_store: Any | None = None
 
     @property
     def db_pool(self) -> asyncpg.Pool:

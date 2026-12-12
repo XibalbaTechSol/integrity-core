@@ -34,6 +34,7 @@ class KeyRole(str, Enum):
 
 
 ENVELOPE_TYPES: Final[tuple[str, ...]] = (
+    "identity.register",
     "identity.rotate",
     "action.authorize",
     "telemetry.span",
@@ -41,7 +42,7 @@ ENVELOPE_TYPES: Final[tuple[str, ...]] = (
 )
 
 ROLE_PURPOSES: Final[dict[KeyRole, frozenset[str]]] = {
-    KeyRole.SUBJECT: frozenset({"identity.rotate"}),
+    KeyRole.SUBJECT: frozenset({"identity.register", "identity.rotate"}),
     KeyRole.AUTHORIZE: frozenset({"action.authorize"}),
     KeyRole.TELEMETRY: frozenset({"telemetry.span"}),
     KeyRole.DEVICE: frozenset({"device.attest"}),

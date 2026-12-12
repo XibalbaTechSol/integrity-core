@@ -58,6 +58,14 @@ from .keys import (
     key_id_for,
     new_key,
 )
+from .registration import (
+    REGISTER_AUDIENCE,
+    REGISTER_TYPE,
+    RegistrationError,
+    RegistrationResult,
+    build_registration_envelope,
+    verify_registration,
+)
 from .subject import (
     SUBJECT_BYTES,
     SUBJECT_PREFIX,
@@ -77,6 +85,12 @@ __all__ = [
     "IdentityDocument",
     "document_digest_hex",
     "export_document_json",
+    "REGISTER_AUDIENCE",
+    "REGISTER_TYPE",
+    "RegistrationError",
+    "RegistrationResult",
+    "build_registration_envelope",
+    "verify_registration",
     "ENVELOPE_DOMAIN",
     "ENVELOPE_VERSION",
     "BadSignature",

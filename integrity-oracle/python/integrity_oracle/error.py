@@ -110,6 +110,24 @@ class NonceReplayError(AppError):
         )
 
 
+class SubjectNotFoundError(AppError):
+    """No identity v2 subject with that identifier."""
+
+    status_code = 404
+
+    def __init__(self, subject: str) -> None:
+        super().__init__(f"subject not found: {subject}")
+
+
+class SubjectNonceReplayError(AppError):
+    """A challenge nonce was unknown, already consumed, expired, or issued for another audience."""
+
+    status_code = 409
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(f"subject nonce rejected: {detail}")
+
+
 class DuplicateTelemetryError(AppError):
     status_code = 409
 
