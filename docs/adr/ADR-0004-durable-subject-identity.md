@@ -1,6 +1,7 @@
 # ADR-0004: Durable subject identity (identity v2)
 
-Status: PROPOSED — development target. Not accepted, not deployed.
+Status: ACCEPTED for the four decisions below (2026-12-12). Identity core + Oracle subject
+routes + `integrity init`/`register` implemented on this branch. Not merged, not deployed.
 Date: 2026-12-12
 Supersedes: nothing. Amends the identity sections of `docs/SPEC.md` v1.0.0 only if accepted.
 
@@ -146,27 +147,57 @@ Costly and unresolved:
   `AgentRegistry`; subjects need a registry that stores `subject -> key set` and
   supports rotation. That is new contract surface, not a patch.
 
+## Decisions (accepted by the owner, 2026-12-12)
+
+1. **Custody — host-held by default.** Private keys live outside the agent folder at mode
+   0600, in the profile key store (`$INTEGRITY_DID_HOME`, default `~/.integrity/did`).
+   **The caveat is real and must be stated in bold wherever this is described: a
+   host-held key is readable by anything running as that user. An agent that can execute
+   code can read its own signing keys. This is a correctness and audit control, not an
+   isolation boundary.** Hardware or cold custody stays open for high-value production
+   agents and is not required for the default tier.
+
+2. **Delegation — deferred.** The four role-separated keys are the whole authority model
+   in v2. No ephemeral session keys. Spend limits and action bounds belong to the
+   policy/hook layer (BCC, Shield gate), not to identity: identity says who, policy says
+   what is allowed.
+
+3. **Recovery — guardian or operator only, with a veto window.** A subject may record a
+   guardian DID at registration. Recovery requires the guardian's signed authorization,
+   and if any current subject-role key is still active it may veto inside the window. A
+   subject registered without a guardian is **unrecoverable** on total key loss. That is
+   the documented price of anonymous, permissionless registration, and `integrity init`
+   prints it rather than burying it in a document.
+
+4. **Authority placement — the Oracle is primary.** Registration and resolution are
+   Oracle routes: off-chain, gas-free, open to anyone with durable memory. An on-chain
+   subject registry is an optional higher-trust tier, not a prerequisite. Consequence to
+   state honestly: at the default tier a subject is *oracle-verified*, not
+   *chain-verified* — the memory root in a registration body is owner-signed but not
+   chain-checked.
+
 ## Implementation status (this branch)
 
-Built and tested (28 passing tests, `integrity-sdk/tests/unit/test_identity_v2.py`):
+Built and tested:
 
 - `integrity_sdk/identity/subject.py` — subject identifiers, legacy classification
 - `integrity_sdk/identity/keys.py` — roles, purposes, key records, validity windows
 - `integrity_sdk/identity/envelope.py` — sign/verify, nonce store, error classes
 - `integrity_sdk/identity/document.py` — document, rotation, digest chain
 - `integrity_sdk/identity/handles.py` — one canonical handle form
+- `integrity_sdk/identity/registration.py` — `identity.register` build/verify + memory-root gate
+- `integrity-oracle/python/integrity_oracle/subjects.py` — Postgres + in-memory stores,
+  atomic single-use nonce consumption
+- `integrity-oracle/python/integrity_oracle/handlers/subjects.py` — challenge, register,
+  resolve, rotate
+- `integrity-oracle/backend/migrations/0028_subjects.sql` — `subjects`, `subject_nonces`
+- `integrity-cli/integrity_cli/subject_cmd.py` + `integrity init` — subject creation at a
+  folder root, keys written outside it
 
-Not built: on-chain subject registry, Oracle routes, memory-scope binding, migration.
-Test environment note: the suite was run with the base checkout's virtual environment
-plus `PYTHONPATH` pointing at this worktree, not with a worktree-local environment.
+Measured: `integrity-sdk` 946 passed / 3 skipped, `integrity-oracle/python` 134 passed,
+`integrity-cli` 247 passed. Focused new tests: 28 (SDK), 13 (Oracle routes), 8 (CLI).
 
-## Open decisions for review
+Not built: on-chain subject registry; the guardian recovery flow (the decision is
+recorded, the code is not written); memory-scope binding in Cortex; migration of existing
+key-derived DIDs onto subjects.
 
-1. Subject key custody: hardware/cold storage, or the host with a documented
-   non-isolation caveat?
-2. Delegation: does a subject need to delegate bounded authority to ephemeral session
-   keys, and if so what bounds (purpose, scope, spend, expiry)?
-3. Recovery: what authorizes regaining a subject after total key loss, and who can
-   refuse it?
-4. Does the Oracle stay the resolution authority, or does the registry move on-chain
-   with the Oracle as a cache? The answer determines what "trusted" means operationally.

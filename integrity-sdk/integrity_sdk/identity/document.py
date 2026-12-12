@@ -202,8 +202,14 @@ class IdentityDocument:
         nonce_store: NonceStore | None = None,
         audience: str = DEFAULT_AUDIENCE,
         now: int | None = None,
+        require_nonce: bool = True,
     ) -> "IdentityDocument":
-        """Verify a rotation envelope and return the next document."""
+        """Verify a rotation envelope and return the next document.
+
+        `require_nonce=False` is for server-side callers that verify first and then
+        consume the nonce atomically in their own store; a client-side caller should
+        leave it True and pass a store.
+        """
         verified = verify_envelope(
             envelope,
             keys=self.key_set(),
@@ -212,6 +218,7 @@ class IdentityDocument:
             nonce_store=nonce_store,
             now=now,
             max_lifetime_secs=3600,
+            require_nonce=require_nonce,
         )
         body = verified.body
         if body.get("prev_digest") != self.digest():
