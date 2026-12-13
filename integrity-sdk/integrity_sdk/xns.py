@@ -75,7 +75,10 @@ def check_handle_availability(oracle_url: str, handle: str, *, timeout: float = 
     A malformed handle is not an error: it comes back `valid=False, available=False`.
     `timeout` defaults high enough to cover a free-tier cold start.
     """
-    url = f"{oracle_url.rstrip('/')}/v1/xns/available/{quote(handle, safe='')}"
+    from .transport_security import validate_endpoint_url
+
+    oracle_url = validate_endpoint_url(oracle_url.rstrip("/"), name="oracle_url")
+    url = f"{oracle_url}/v1/xns/available/{quote(handle, safe='')}"
     try:
         resp = requests.get(url, timeout=timeout)
     except requests.RequestException as exc:
@@ -197,6 +200,9 @@ def claim_handle(
     now: int | None = None,
 ) -> XnsClaim:
     """Claim `handle` in the Oracle directory, signing the claim proof with `keypair`."""
+    from .transport_security import validate_endpoint_url
+
+    oracle_url = validate_endpoint_url(oracle_url.rstrip("/"), name="oracle_url")
     body = build_claim_request(agent_id, handle, keypair, now=now)
     try:
         resp = requests.post(

@@ -31,6 +31,11 @@ def get_w3(rpc_url: str) -> Web3:
     """Cached per rpc_url: a single `agent register` invocation makes several
     transactions in sequence, and there's no reason to reopen the HTTP
     provider each time."""
+    from .transport_security import validate_endpoint_url
+
+    # RPC provider keys may ride in the path/query by provider design; plaintext
+    # to a public host is still refused (it would publish the key and the calls).
+    validate_endpoint_url(rpc_url, name="RPC_URL", allow_sensitive_query=True)
     return Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 30}))
 
 

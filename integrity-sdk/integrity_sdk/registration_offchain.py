@@ -71,6 +71,9 @@ def register_offchain(
     timeout: float = 30.0,  # covers a Render free-tier cold start
     now: int | None = None,
 ) -> OffchainRegistration:
+    from .transport_security import validate_endpoint_url
+
+    oracle_url = validate_endpoint_url(oracle_url.rstrip("/"), name="oracle_url")
     pubkey = keypair.public_bytes()
     suite_id = getattr(keypair, "suite_id", "ed25519")
     if did != _DID_PREFIX + fingerprint_for_pubkey(pubkey, suite=suite_id):

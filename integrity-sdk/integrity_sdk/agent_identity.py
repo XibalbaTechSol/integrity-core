@@ -63,6 +63,9 @@ def resolve_agent_identities(dids: list[str], oracle_url: str, *, timeout: float
     there's nothing to read a controller from),
     `display_name` (str -- the resolved name per the priority order, always non-empty).
     """
+    from .transport_security import redact_url, validate_endpoint_url
+
+    oracle_url = validate_endpoint_url(oracle_url.rstrip('/'), name='oracle_url')
     wanted = set(dids)
     result: dict[str, dict[str, Any]] = {}
     registered: dict[str, dict[str, Any]] = {}
@@ -76,7 +79,7 @@ def resolve_agent_identities(dids: list[str], oracle_url: str, *, timeout: float
             if isinstance(agent_id, str):
                 registered[agent_id] = entry
     except requests.RequestException as exc:
-        logger.warning("agent identity resolution: could not reach oracle at %s: %s", oracle_url, exc)
+        logger.warning("agent identity resolution: could not reach oracle at %s: %s", redact_url(oracle_url), exc)
 
     if wanted - registered.keys():
         try:

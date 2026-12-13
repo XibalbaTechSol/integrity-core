@@ -14,6 +14,7 @@ import requests
 
 
 from ..collection import CONTENT_KEYS
+from ..transport_security import validate_endpoint_url
 
 _MAX_EVENT_ATTRIBUTE_BYTES = 16_384
 _CONTENT_MARKER = "<content reduced: event byte cap>"
@@ -23,7 +24,9 @@ class CortexTransport:
     def __init__(self, base_url: str, bearer_token: str, *, timeout: float = 10.0) -> None:
         if not bearer_token:
             raise ValueError("Cortex bearer_token is required; anonymous writes are refused")
-        self.base_url = base_url.rstrip("/")
+        self.base_url = validate_endpoint_url(
+            base_url.rstrip("/"), name="Cortex base_url", bearer_credential=True
+        )
         self.bearer_token = bearer_token
         self.timeout = timeout
         self.last_attempts: list[dict[str, Any]] = []
@@ -66,7 +69,7 @@ class CortexTransport:
                 response = requests.post(
                     f"{self.base_url}/api/otel/batch", json=payload,
                     headers={"Authorization": f"Bearer {self.bearer_token}"},
-                    timeout=self.timeout,
+                    timeout=self.timeout, proxies={"http": None, "https": None},
                 )
                 # Retry transient server/rate-limit responses, but surface
                 # client/auth failures immediately rather than hammering a

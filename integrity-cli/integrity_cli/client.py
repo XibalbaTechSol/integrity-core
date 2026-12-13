@@ -13,6 +13,7 @@ from typing import Any
 import httpx
 
 from .config import get_auth_token, get_config_value
+from .transport_security import redact_url, validate_endpoint_url
 
 
 class ApiError(Exception):
@@ -43,7 +44,9 @@ class IntegrityClient:
     the docker-compose port in INTERFACE_CONTRACT.md section 2."""
 
     def __init__(self, base_url: str | None = None, timeout: float = 10.0):
-        self.base_url = (base_url or get_config_value("ORACLE_URL")).rstrip("/")
+        self.base_url = validate_endpoint_url(
+            (base_url or get_config_value("ORACLE_URL")).rstrip("/"), name="base_url"
+        )
         self.timeout = timeout
 
     def _headers(self) -> dict[str, str]:
@@ -54,13 +57,16 @@ class IntegrityClient:
         return headers
 
     def _request(self, method: str, endpoint: str, **kwargs: Any) -> Any:
+        if get_auth_token():
+            # The Authorization header must never cross plaintext to a public host.
+            validate_endpoint_url(self.base_url, name="base_url", bearer_credential=True)
         url = f"{self.base_url}/{endpoint.lstrip('/')}"
         try:
             response = httpx.request(
-                method, url, headers=self._headers(), timeout=self.timeout, **kwargs
+                method, url, headers=self._headers(), timeout=self.timeout, trust_env=False, **kwargs
             )
         except httpx.HTTPError as e:
-            raise ApiUnreachable(f"Connection error calling {url}: {e}") from e
+            raise ApiUnreachable(f"Connection error calling {redact_url(url)}: {e}") from e
         return self._handle_response(response)
 
     def _handle_response(self, response: httpx.Response) -> Any:

@@ -310,6 +310,11 @@ def submit_commitment(commitment: Dict[str, Any], bcc_middleware_url: str) -> Di
     """
     import requests
     from .telemetry.core import get_tracer
+    from .transport_security import validate_endpoint_url
+
+    bcc_middleware_url = validate_endpoint_url(
+        bcc_middleware_url.rstrip("/"), name="bcc_middleware_url"
+    )
     from .telemetry.conventions import EconomicAttributes
 
     tracer = get_tracer("integrity_sdk.bcc")

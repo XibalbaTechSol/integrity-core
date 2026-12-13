@@ -39,6 +39,11 @@ def get_w3(rpc_url: str) -> Web3:
     request -- this is called on the hot path (every commitment that needs a
     BAA check).
     """
+    from app.transport_security import validate_endpoint_url
+
+    # RPC provider keys may ride in the path/query by provider design; plaintext
+    # to a public host is still refused (it would publish the key and the calls).
+    validate_endpoint_url(rpc_url, name="RPC_URL", allow_sensitive_query=True)
     return Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 5}))
 
 
@@ -174,7 +179,7 @@ def resolve_verification_tier(agent_id: str, *, oracle_url: str) -> int:
         return cached[0]
 
     try:
-        resp = httpx.get(f"{key[0]}/v1/agent/{agent_id}", timeout=5.0)
+        resp = httpx.get(f"{key[0]}/v1/agent/{agent_id}", trust_env=False, timeout=5.0)
         resp.raise_for_status()
         tier = resp.json().get("verification_tier")
         if not isinstance(tier, int) or isinstance(tier, bool):
@@ -250,7 +255,7 @@ def resolve_control_zone(agent_id: str, *, oracle_url: str) -> str | None:
         return cached[0]
 
     try:
-        resp = httpx.get(f"{key[0]}/v1/agent/{agent_id}/ais", timeout=5.0)
+        resp = httpx.get(f"{key[0]}/v1/agent/{agent_id}/ais", trust_env=False, timeout=5.0)
         resp.raise_for_status()
         body = resp.json()
         reward = body.get("closed_loop_reward") if isinstance(body, dict) else None

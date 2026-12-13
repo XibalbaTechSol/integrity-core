@@ -178,6 +178,9 @@ class ChainClient:
         if not registry_addr:
             raise DeploymentsFileError("missing singletons.xibalbaAgentRegistry in deployments file")
 
+        from integrity_oracle.transport_security import validate_endpoint_url
+
+        validate_endpoint_url(rpc_url, name="RPC_URL", allow_sensitive_query=True)
         provider = AsyncHTTPProvider(rpc_url)
         w3 = AsyncWeb3(provider)
         try:

@@ -70,6 +70,7 @@ def report_decision(
         resp = httpx.post(
             f"{settings.oracle_url.rstrip('/')}{endpoint_path}",
             json=payload,
+            trust_env=False,
             timeout=3.0,
         )
         resp.raise_for_status()
@@ -116,6 +117,7 @@ def report_anchor_events(
         resp = httpx.post(
             f"{settings.oracle_url.rstrip('/')}{endpoint_path}",
             json=payload,
+            trust_env=False,
             timeout=3.0,
         )
         resp.raise_for_status()

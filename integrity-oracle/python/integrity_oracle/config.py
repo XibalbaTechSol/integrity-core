@@ -10,6 +10,12 @@ from pathlib import Path
 from eth_account import Account
 from eth_account.signers.local import LocalAccount
 
+from integrity_oracle.transport_security import (
+    parse_cors_origins,
+    validate_database_url,
+    validate_endpoint_url,
+    validate_redis_url,
+)
 from integrity_oracle.scoring import (
     AisWeights,
     ZonePolicy,
@@ -172,8 +178,10 @@ def parse_attester_key(raw: str | None) -> LocalAccount | None:
 
 @dataclass
 class Config:
-    database_url: str
-    redis_url: str | None
+    # repr=False on every credential-bearing field: a logged Config must never
+    # print the database password, Redis password, or internal API key.
+    database_url: str = field(repr=False)
+    redis_url: str | None = field(repr=False)
     rpc_url: str
     chain_id: int
     bind_addr: str
@@ -187,7 +195,10 @@ class Config:
     registration_rate_limit_per_minute: int
     phi_backstop_mode: PhiBackstopMode
     kyc_provider_keys: dict[str, bytes] = field(default_factory=dict)
-    oracle_api_key: str | None = None
+    oracle_api_key: str | None = field(default=None, repr=False)
+    cors_allowed_origins: list[str] = field(default_factory=lambda: ["*"])
+    otlp_tls_cert_file: str | None = None
+    otlp_tls_key_file: str | None = field(default=None, repr=False)
     agent_directory_finalized: bool = False
     shield_witness_dids: set[str] = field(default_factory=set)
     attester: LocalAccount | None = field(default=None, repr=False)
@@ -201,6 +212,20 @@ class Config:
         redis_raw = os.environ.get("REDIS_URL")
         redis_url = redis_raw.strip() if redis_raw and redis_raw.strip() else None
         rpc_url = os.environ.get("RPC_URL", "http://localhost:8545")
+        # Secure transport, fail-closed at startup: plaintext only to
+        # loopback/private/compose hosts (see transport_security.py).
+        validate_database_url(database_url)
+        if redis_url:
+            validate_redis_url(redis_url)
+        validate_endpoint_url(rpc_url, name="RPC_URL", allow_sensitive_query=True)
+        cors_allowed_origins = parse_cors_origins(os.environ.get("CORS_ALLOWED_ORIGINS"))
+        from integrity_oracle.transport_security import is_production_env
+
+        if is_production_env() and not parse_optional_api_key(os.environ.get("ORACLE_API_KEY")):
+            raise ValueError(
+                "ORACLE_API_KEY must be set in production (internal endpoints and "
+                "OTLP auth are open without it)"
+            )
 
         try:
             chain_id = int(os.environ.get("CHAIN_ID", "31337"))
@@ -280,6 +305,9 @@ class Config:
             agent_directory_finalized=agent_directory_finalized,
             shield_witness_dids=shield_witness_dids,
             attester=parse_attester_key(os.environ.get("ATTESTER_PRIVATE_KEY")),
+            cors_allowed_origins=cors_allowed_origins,
+            otlp_tls_cert_file=os.environ.get("OTLP_TLS_CERT_FILE") or None,
+            otlp_tls_key_file=os.environ.get("OTLP_TLS_KEY_FILE") or None,
         )
 
     @classmethod

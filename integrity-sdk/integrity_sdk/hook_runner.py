@@ -81,6 +81,9 @@ def query_cortex_step_reward(
 
     url = (cortex_url or os.getenv("XIBALBA_CORTEX_URL", DEFAULT_CORTEX_URL)).rstrip("/")
     try:
+        from .transport_security import validate_endpoint_url
+
+        validate_endpoint_url(url, name="cortex_url")
         resp = requests.post(
             f"{url}/api/managed/discovery/reward-step",
             json={
@@ -325,7 +328,12 @@ def evaluate_pre_tool_use(
             timeout=shield_timeout,
         )
 
-    bcc_middleware_url = (bcc_middleware_url or os.getenv("BCC_MIDDLEWARE_URL", "http://localhost:8000")).rstrip("/")
+    from .transport_security import validate_endpoint_url
+
+    bcc_middleware_url = validate_endpoint_url(
+        (bcc_middleware_url or os.getenv("BCC_MIDDLEWARE_URL", "http://localhost:8000")).rstrip("/"),
+        name="bcc_middleware_url",
+    )
     chain_id = chain_id if chain_id is not None else int(os.getenv("CHAIN_ID", "84532"))
     verifying_contract = verifying_contract or os.getenv("VERIFYING_CONTRACT", "")
 
@@ -377,6 +385,10 @@ def record_memory_event(
         raise HookRunnerError(f"unsupported memory target {memory!r}; supported today: {SUPPORTED_MEMORY}")
     import requests  # connector-only; never at module scope (see module docstring)
 
+    from .transport_security import validate_endpoint_url
+
+    # A bearer token rides on this call: plaintext to a public host is refused.
+    cortex_url = validate_endpoint_url(cortex_url.rstrip("/"), name="cortex_url", bearer_credential=True)
     session_id = str(payload.get("session_id") or "unknown-session")
     tool_name = payload.get("tool_name")
     attributes: dict[str, Any] = {"hook": event_name}
@@ -384,7 +396,7 @@ def record_memory_event(
         attributes["tool_name"] = str(tool_name)
     body = {"session_id": session_id, "events": [{"kind": "log", "name": event_name, "attributes": attributes}]}
     resp = requests.post(
-        f"{cortex_url.rstrip('/')}/api/otel/batch",
+        f"{cortex_url}/api/otel/batch",
         json=body,
         headers={"Authorization": f"Bearer {token}"},
         timeout=5,

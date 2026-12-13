@@ -22,7 +22,7 @@ async fn main() -> anyhow::Result<()> {
     backend::verification::warn_about_dev_overrides_at_startup();
 
     let config = Config::from_env().map_err(|e| anyhow::anyhow!(e))?;
-    tracing::info!(bind_addr = %config.bind_addr, rpc_url = %config.rpc_url, "starting oracle-backend");
+    tracing::info!(bind_addr = %config.bind_addr, rpc_url = %backend::transport_security::redact_url(&config.rpc_url), "starting oracle-backend");
 
     let pool = db::create_pool(&config.database_url).await?;
     db::run_migrations(&pool).await?;
@@ -70,7 +70,28 @@ async fn main() -> anyhow::Result<()> {
     // but large enough to accept the configured SDK batch without turning a
     // reachable receiver into a misleading DEADLINE_EXCEEDED failure.
     const OTLP_MAX_DECODING_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
-    let otlp_server = tonic::transport::Server::builder()
+    // OTLP/gRPC TLS: with OTLP_TLS_CERT_FILE/KEY set the receiver serves TLS;
+    // in production a non-loopback plaintext bind is refused outright.
+    let otlp_tls = match (&state.config.otlp_tls_cert_file, &state.config.otlp_tls_key_file) {
+        (Some(cert), Some(key)) => Some(tonic::transport::ServerTlsConfig::new().identity(
+            tonic::transport::Identity::from_pem(std::fs::read(cert)?, std::fs::read(key)?),
+        )),
+        (None, None) => {
+            if backend::transport_security::is_production_env() && !otlp_addr.ip().is_loopback() {
+                anyhow::bail!(
+                    "refusing plaintext OTLP/gRPC on non-loopback {otlp_addr} in production; \
+                     set OTLP_TLS_CERT_FILE/OTLP_TLS_KEY_FILE or bind loopback behind a TLS proxy"
+                );
+            }
+            None
+        }
+        _ => anyhow::bail!("OTLP_TLS_CERT_FILE and OTLP_TLS_KEY_FILE must be set together"),
+    };
+    let mut otlp_builder = tonic::transport::Server::builder();
+    if let Some(tls) = otlp_tls {
+        otlp_builder = otlp_builder.tls_config(tls)?;
+    }
+    let otlp_server = otlp_builder
         .add_service(
             TraceServiceServer::new(OtlpTraceService::new(state.clone()))
                 .max_decoding_message_size(OTLP_MAX_DECODING_MESSAGE_BYTES),

@@ -7,7 +7,7 @@ import json
 import time
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from integrity_oracle.db import get_agent, insert_audit_entry, query_audit_entries
@@ -35,13 +35,23 @@ class ShieldObservationRequest(BaseModel):
 async def create_shield_policy_token(
     req: ShieldPolicyTokenRequest,
     state: AppState = Depends(get_state),
+    authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
+    # Fail closed: minting a policy token requires the internal API key, and
+    # there is no default signing secret. Without ORACLE_API_KEY configured
+    # this endpoint is disabled, never forgeable with a known string.
+    expected = state.config.oracle_api_key
+    if not isinstance(expected, str) or not expected:
+        raise HTTPException(status_code=503, detail={"error": "shield policy tokens are not configured"})
+    supplied = authorization or ""
+    if not (hmac.compare_digest(supplied, expected) or hmac.compare_digest(supplied, f"Bearer {expected}")):
+        raise HTTPException(status_code=401, detail={"error": "unauthorized"})
     agent = await get_agent(state.db_pool, req.did)
     if not agent:
         raise HTTPException(status_code=404, detail={"error": "Agent not found"})
 
     now = int(time.time())
-    exp = now + req.ttl_seconds
+    exp = now + max(30, min(req.ttl_seconds, 900))
     payload = {
         "did": req.did,
         "scopes": req.scopes,
@@ -49,7 +59,7 @@ async def create_shield_policy_token(
         "exp": exp,
     }
     payload_bytes = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
-    secret = (state.config.oracle_api_key or "default-shield-secret").encode("utf-8")
+    secret = expected.encode("utf-8")
     sig = hmac.new(secret, payload_bytes, "sha256").hexdigest()
     token = f"{payload_bytes.hex()}.{sig}"
 

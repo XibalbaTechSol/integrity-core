@@ -56,13 +56,16 @@ def build_router(state: AppState) -> FastAPI:
 
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
 
-    # CORS middleware
+    # CORS middleware. Origins come from CORS_ALLOWED_ORIGINS (config.py):
+    # "*" only outside production, and credentials are never combined with a
+    # wildcard origin (that pairing lets any site ride a victim's browser).
+    cors_origins = list(getattr(state.config, "cors_allowed_origins", ["*"]))
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_origins=cors_origins,
+        allow_credentials=bool(cors_origins) and "*" not in cors_origins,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization"],
     )
 
     # Legacy access tracking middleware

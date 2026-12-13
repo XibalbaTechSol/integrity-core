@@ -31,6 +31,7 @@ pub mod span_schema;
 pub mod stream;
 pub mod subjects;
 pub mod trace_tree;
+pub mod transport_security;
 pub mod verification;
 
 use std::sync::Arc;

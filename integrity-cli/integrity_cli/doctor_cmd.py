@@ -20,6 +20,7 @@ from integrity_sdk.chain import get_w3  # noqa: F401  (module-level so tests can
 from integrity_sdk.policy_registry import graph_root_of  # noqa: F401
 
 from . import chain, config, output, policy_cmd
+from .transport_security import redact_url
 
 _ZERO = "0x" + "00" * 20
 
@@ -46,12 +47,16 @@ def doctor(
     rep = output.Reporter("doctor", json_mode=json_output)
     deployments_file = deployments_file or config.get_config_value("DEPLOYMENTS_FILE")
     rpc_url = rpc_url or config.get_config_value("RPC_URL")
-    oracle_url = (oracle_url or config.get_config_value("ORACLE_URL")).rstrip("/")
+    from .transport_security import validate_endpoint_url
+
+    oracle_url = validate_endpoint_url(
+        (oracle_url or config.get_config_value("ORACLE_URL")).rstrip("/"), name="oracle_url"
+    )
     checks: list[dict[str, Any]] = []
 
     # Oracle
     try:
-        r = httpx.get(f"{oracle_url}/healthz", timeout=10.0)
+        r = httpx.get(f"{oracle_url}/healthz", trust_env=False, timeout=10.0)
         if r.status_code >= 500:
             _check(checks, "oracle", "unverified", f"{oracle_url} answered {r.status_code}")
         elif r.is_error:
@@ -77,9 +82,9 @@ def doctor(
         connected = w3.is_connected()
     except Exception as e:  # noqa: BLE001
         connected, w3 = False, None
-        rpc_detail = f"{rpc_url}: {e}"
+        rpc_detail = f"{redact_url(rpc_url)}: {e}"
     else:
-        rpc_detail = rpc_url if connected else f"{rpc_url} not reachable"
+        rpc_detail = redact_url(rpc_url) if connected else f"{redact_url(rpc_url)} not reachable"
     _check(checks, "rpc", "pass" if connected else "unverified", rpc_detail)
 
     def chain_check(name: str, fn) -> None:

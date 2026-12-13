@@ -438,19 +438,20 @@ def test_construction_wires_up_real_otel_export_by_default(monkeypatch):
     calls = []
     monkeypatch.setattr(
         "integrity_sdk.client.telemetry_core.init_telemetry",
-        lambda agent_id, endpoint: calls.append((agent_id, endpoint)),
+        lambda agent_id, endpoint, insecure=None: calls.append((agent_id, endpoint, insecure)),
     )
 
     IntegrityClient("agent-a", oracle_url="http://oracle-host:8080", auto_flush=False)
 
-    assert calls == [("agent-a", "oracle-host:4317")]
+    # http oracle on an internal host: plaintext OTLP is the local-stack posture.
+    assert calls == [("agent-a", "oracle-host:4317", True)]
 
 
 def test_otlp_endpoint_override_is_respected(monkeypatch):
     calls = []
     monkeypatch.setattr(
         "integrity_sdk.client.telemetry_core.init_telemetry",
-        lambda agent_id, endpoint: calls.append((agent_id, endpoint)),
+        lambda agent_id, endpoint, insecure=None: calls.append((agent_id, endpoint, insecure)),
     )
 
     IntegrityClient(
@@ -460,14 +461,15 @@ def test_otlp_endpoint_override_is_respected(monkeypatch):
         auto_flush=False,
     )
 
-    assert calls == [("agent-a", "collector.example.com:4317")]
+    # Explicit endpoint: insecure=None lets init_telemetry pick TLS for a public host.
+    assert calls == [("agent-a", "collector.example.com:4317", None)]
 
 
 def test_enable_otel_export_false_skips_wiring(monkeypatch):
     calls = []
     monkeypatch.setattr(
         "integrity_sdk.client.telemetry_core.init_telemetry",
-        lambda agent_id, endpoint: calls.append((agent_id, endpoint)),
+        lambda agent_id, endpoint, insecure=None: calls.append((agent_id, endpoint, insecure)),
     )
 
     IntegrityClient("agent-a", enable_otel_export=False, auto_flush=False)

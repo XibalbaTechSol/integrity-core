@@ -211,11 +211,16 @@ def register_subject(
     document = IdentityDocument.from_dict(payload["document"])
     subject_key = _read_key(_key_store(root) / "subject-1.pem")
 
-    base = (oracle_url or os.getenv("ORACLE_URL") or "http://localhost:8080").rstrip("/")
+    from .transport_security import redact_url, validate_endpoint_url
+
+    base = validate_endpoint_url(
+        (oracle_url or os.getenv("ORACLE_URL") or "http://localhost:8080").rstrip("/"),
+        name="oracle_url",
+    )
     from integrity_sdk.identity.registration import REGISTER_AUDIENCE
 
     try:
-        with httpx.Client(timeout=timeout) as client:
+        with httpx.Client(trust_env=False, timeout=timeout) as client:
             challenge = client.post(
                 f"{base}/v1/subject/challenge", json={"audience": REGISTER_AUDIENCE}
             )
@@ -231,7 +236,7 @@ def register_subject(
             )
             response = client.post(f"{base}/v1/subject/register", json={"envelope": envelope})
     except httpx.HTTPError as exc:
-        typer.echo(f"oracle unreachable at {base}: {exc}", err=True)
+        typer.echo(f"oracle unreachable at {redact_url(base)}: {exc}", err=True)
         raise typer.Exit(3) from exc
 
     if response.status_code not in (200, 201):

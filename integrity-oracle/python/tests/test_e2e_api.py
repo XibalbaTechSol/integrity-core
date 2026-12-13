@@ -179,7 +179,8 @@ def test_xns_available_and_resolve(mock_app):
 
 
 def test_shield_policy_token_creation(mock_app):
-    client, mock_conn, _ = mock_app
+    client, mock_conn, state = mock_app
+    state.config.oracle_api_key = "test-internal-key"
 
     did = f"did:integrity:{'b' * 64}"
     mock_conn.fetchrow.return_value = {
@@ -198,7 +199,7 @@ def test_shield_policy_token_creation(mock_app):
         "ttl_seconds": 1800,
     }
 
-    res = client.post("/api/v1/shield/token", json=payload)
+    res = client.post("/api/v1/shield/token", json=payload, headers={"Authorization": "Bearer test-internal-key"})
     assert res.status_code == 200
     data = res.json()
     assert data["did"] == did

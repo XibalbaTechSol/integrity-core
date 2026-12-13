@@ -27,10 +27,12 @@ logger = logging.getLogger("integrity_oracle")
 
 async def serve() -> None:
     config = Config.from_env()
-    logger.info("Initializing Integrity Oracle with config: %s", config)
+    logger.info("Initializing Integrity Oracle (bind=%s otlp=%s)", config.bind_addr, config.otlp_grpc_addr)
 
     # Database pool
-    logger.info("Connecting to database at %s", config.database_url)
+    from integrity_oracle.transport_security import redact_url
+
+    logger.info("Connecting to database at %s", redact_url(config.database_url))
     db_pool = await create_db_pool(config.database_url)
 
     # Run DB migrations

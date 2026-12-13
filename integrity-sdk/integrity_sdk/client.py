@@ -39,6 +39,7 @@ from .batcher import TelemetryBatcher
 from .collection import CollectionConfig
 from .did import Keypair
 from .telemetry import core as telemetry_core, derive, intent as intent_module, metrics as metrics_module, tracing
+from .transport_security import redact_url, validate_endpoint_url
 
 #: Version of the signed telemetry envelope this client emits. Pinned in
 #: `docs/INTERFACE_CONTRACT.md` §4.2a.
@@ -120,7 +121,10 @@ class IntegrityClient:
         enable_otel_export: bool = True,
     ):
         self.agent_id = agent_id
-        self.oracle_url = (oracle_url or os.getenv("ORACLE_URL", "http://localhost:8080")).rstrip("/")
+        self.oracle_url = validate_endpoint_url(
+            (oracle_url or os.getenv("ORACLE_URL", "http://localhost:8080")).rstrip("/"),
+            name="oracle_url",
+        )
         # FIXED 2026-07-16 — `client.traceable(...)`/`trace_run(..., client=self)`
         # is this SDK's own documented "recommended general-purpose tracing
         # API" (see telemetry/tracing.py's module docstring), and it opens a
@@ -155,7 +159,11 @@ class IntegrityClient:
         # host:4317 default for a non-standard topology.
         if enable_otel_export:
             endpoint = otlp_endpoint or f"{urlparse(self.oracle_url).hostname or 'localhost'}:4317"
-            telemetry_core.init_telemetry(agent_id=agent_id, endpoint=endpoint)
+            # An https oracle means the OTLP receiver is a public endpoint too:
+            # export over TLS, never plaintext gRPC. An explicit otlp_endpoint
+            # keeps init_telemetry's own host-based default.
+            insecure = None if otlp_endpoint else urlparse(self.oracle_url).scheme != "https"
+            telemetry_core.init_telemetry(agent_id=agent_id, endpoint=endpoint, insecure=insecure)
         # Resolved from INTEGRITY_COLLECTION_PROFILE unless passed explicitly. Governs the
         # content layer only (L3) — structural fields the protocol scores on are always
         # collected, so narrowing the profile never silently weakens a score.
@@ -625,7 +633,7 @@ class IntegrityClient:
                             continue
                     else:
                         self._nonce -= 1  # roll back so the retry reuses this nonce
-                        logger.warning("telemetry flush to %s failed, re-queued %d entries: %s", self.oracle_url, len(batch), exc)
+                        logger.warning("telemetry flush to %s failed, re-queued %d entries: %s", redact_url(self.oracle_url), len(batch), exc)
                     # Re-queue the drained batch so a later flush retries it — a transient
                     # oracle outage shouldn't silently drop telemetry. (Trace runs and custom
                     # metrics are best-effort-only and not re-queued; they're observability

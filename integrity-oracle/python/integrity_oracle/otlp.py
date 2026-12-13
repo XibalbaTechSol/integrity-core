@@ -195,7 +195,9 @@ async def check_otlp_auth(state: Any, context: grpc.aio.ServicerContext) -> None
     if expected_key:
         metadata = dict(context.invocation_metadata())
         auth_header = metadata.get("authorization", "")
-        if auth_header != expected_key and auth_header != f"Bearer {expected_key}":
+        import hmac as _hmac
+
+        if not (_hmac.compare_digest(auth_header, expected_key) or _hmac.compare_digest(auth_header, f"Bearer {expected_key}")):
             await context.abort(grpc.StatusCode.UNAUTHENTICATED, "invalid or missing api key")
 
 
@@ -410,7 +412,25 @@ class OtlpLogsService(logs_service_pb2_grpc.LogsServiceServicer):
         return logs_service_pb2.ExportLogsServiceResponse()
 
 
-def create_otlp_server(state: Any, port: int = 4317) -> grpc.aio.Server:
+def create_otlp_server(
+    state: Any,
+    port: int = 4317,
+    *,
+    host: str = "[::]",
+    tls_cert_file: str | None = None,
+    tls_key_file: str | None = None,
+) -> grpc.aio.Server:
+    # Validate transport before constructing anything: fail closed, fast.
+    if bool(tls_cert_file) != bool(tls_key_file):
+        raise ValueError("OTLP_TLS_CERT_FILE and OTLP_TLS_KEY_FILE must be set together")
+    if not tls_cert_file:
+        from integrity_oracle.transport_security import is_production_env
+
+        if is_production_env() and host.strip("[]") not in ("127.0.0.1", "::1", "localhost"):
+            raise ValueError(
+                "refusing plaintext OTLP/gRPC on a non-loopback bind in production; "
+                "set OTLP_TLS_CERT_FILE/OTLP_TLS_KEY_FILE or bind loopback behind a TLS proxy"
+            )
     server = grpc.aio.server()
     trace_service_pb2_grpc.add_TraceServiceServicer_to_server(
         OtlpTraceService(state), server
@@ -421,7 +441,15 @@ def create_otlp_server(state: Any, port: int = 4317) -> grpc.aio.Server:
     logs_service_pb2_grpc.add_LogsServiceServicer_to_server(
         OtlpLogsService(state), server
     )
-    server.add_insecure_port(f"[::]:{port}")
+    if tls_cert_file and tls_key_file:
+        from pathlib import Path
+
+        credentials = grpc.ssl_server_credentials(
+            [(Path(tls_key_file).read_bytes(), Path(tls_cert_file).read_bytes())]
+        )
+        server.add_secure_port(f"{host}:{port}", credentials)
+    else:
+        server.add_insecure_port(f"{host}:{port}")
     return server
 
 
@@ -436,9 +464,13 @@ async def run_otlp_grpc_server(
     from integrity_oracle.state import AppState
 
     port = 4317
+    host = "[::]"
     if ":" in addr:
         try:
             port = int(addr.split(":")[-1])
+            host = addr.rsplit(":", 1)[0] or "[::]"
+            if ":" in host and not host.startswith("["):
+                host = f"[{host}]"
         except ValueError:
             pass
 
@@ -448,7 +480,11 @@ async def run_otlp_grpc_server(
         rate_limiter=rate_limiter,
         stream_broadcaster=stream_broadcaster,
     )
-    server = create_otlp_server(state, port=port)
+    server = create_otlp_server(
+        state, port=port, host=host,
+        tls_cert_file=getattr(config, "otlp_tls_cert_file", None),
+        tls_key_file=getattr(config, "otlp_tls_key_file", None),
+    )
     await server.start()
     try:
         await server.wait_for_termination()

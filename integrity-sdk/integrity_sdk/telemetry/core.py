@@ -27,7 +27,7 @@ logger = logging.getLogger("integrity_sdk.telemetry.core")
 _initialized = False
 
 
-def init_telemetry(agent_id: str, endpoint: str = "localhost:4317", insecure: bool = True) -> None:
+def init_telemetry(agent_id: str, endpoint: str = "localhost:4317", insecure: bool | None = None) -> None:
     """
     Initialize global OTel Tracer/Meter providers pointed at an OTLP/gRPC
     endpoint. Safe to call multiple times — only the first call actually
@@ -40,6 +40,23 @@ def init_telemetry(agent_id: str, endpoint: str = "localhost:4317", insecure: bo
     global _initialized
     if _initialized:
         return
+
+    if insecure is None:
+        # Plaintext gRPC only to loopback/private/compose hosts; a public
+        # collector gets TLS (certificate verification on) by default.
+        from ..transport_security import host_is_internal
+
+        host = endpoint.split("://")[-1].split("/")[0].rsplit(":", 1)[0]
+        insecure = host_is_internal(host)
+    elif insecure:
+        from ..transport_security import host_is_internal
+
+        host = endpoint.split("://")[-1].split("/")[0].rsplit(":", 1)[0]
+        if not host_is_internal(host) and os.environ.get("INTEGRITY_ALLOW_INSECURE_HTTP", "").lower() not in ("1", "true", "yes"):
+            raise ValueError(
+                f"refusing plaintext OTLP/gRPC export to public host {host}; "
+                "pass insecure=False for TLS"
+            )
 
     resource = Resource.create(
         {

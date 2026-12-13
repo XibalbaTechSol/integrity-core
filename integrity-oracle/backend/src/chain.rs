@@ -335,8 +335,15 @@ impl ChainClient {
             source: e.into(),
         })?;
 
+        crate::transport_security::validate_endpoint_url(rpc_url, "RPC_URL", true).map_err(|e| {
+            ChainError::DeploymentsFile {
+                path: crate::transport_security::redact_url(rpc_url),
+                source: anyhow::anyhow!(e),
+            }
+        })?;
         let url = rpc_url.parse().map_err(|e: url::ParseError| ChainError::DeploymentsFile {
-            path: rpc_url.to_string(),
+            // Never the raw URL: provider API keys ride in its path.
+            path: crate::transport_security::redact_url(rpc_url),
             source: anyhow::anyhow!(e),
         })?;
         let provider = ProviderBuilder::new().connect_http(url);
