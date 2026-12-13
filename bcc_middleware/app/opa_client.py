@@ -49,7 +49,7 @@ async def evaluate(settings: Settings, opa_input: dict) -> OPADecision:
     """
     url = f"{settings.opa_url.rstrip('/')}{settings.opa_package_path}"
     try:
-        async with httpx.AsyncClient(timeout=settings.opa_timeout_seconds) as client:
+        async with httpx.AsyncClient(trust_env=False, timeout=settings.opa_timeout_seconds) as client:
             resp = await client.post(url, json={"input": opa_input})
     except httpx.HTTPError as exc:
         # Connection refused, DNS failure, timeout, TLS error, etc. -- OPA is
@@ -94,7 +94,7 @@ async def evaluate(settings: Settings, opa_input: dict) -> OPADecision:
 async def is_reachable(settings: Settings) -> bool:
     """Cheap liveness probe for /health -- failures here are not security decisions."""
     try:
-        async with httpx.AsyncClient(timeout=1.5) as client:
+        async with httpx.AsyncClient(trust_env=False, timeout=1.5) as client:
             resp = await client.get(f"{settings.opa_url.rstrip('/')}/health")
         return resp.status_code == 200
     except httpx.HTTPError:

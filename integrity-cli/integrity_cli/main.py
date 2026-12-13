@@ -41,6 +41,7 @@ from web3 import Web3
 from . import bcc, chain, config, hooks, identity, pack, vault, verify, wallet
 from .client import ApiError, BccClient, IntegrityClient
 from .config import get_auth_token, load_config, set_config_value
+from .transport_security import redact_url
 from integrity_sdk.did import Keypair
 from integrity_sdk import registration_onchain
 from integrity_sdk.registration_offchain import OffchainRegistrationError, register_offchain
@@ -779,7 +780,7 @@ def _register_onchain(
         if exit_code == output.EXIT_REVERT:
             name = registration_onchain.revert_name(e) or "unknown error"
             rep.fail(exit_code, f"AgentRegistry.register reverted: {name} ({e})", code="REVERT")
-        rep.fail(exit_code, f"on-chain registration failed via {rpc_url}: {e}",
+        rep.fail(exit_code, f"on-chain registration failed via {redact_url(rpc_url)}: {e}",
                  code="UNREACHABLE" if exit_code == output.EXIT_UNVERIFIED else "CHAIN")
     return {
         "outcome": reg.outcome, "guardian": reg.guardian, "actor": reg.actor,
@@ -905,13 +906,13 @@ def _domain_setup(rpc_url: Optional[str], deployments_file: Optional[str]) -> tu
     try:
         w3 = chain.get_w3(rpc_url)
         if not w3.is_connected():
-            console.print(f"[bold red]Error:[/bold red] RPC {rpc_url} is unreachable.")
+            console.print(f"[bold red]Error:[/bold red] RPC {redact_url(rpc_url)} is unreachable.")
             raise typer.Exit(1)
         chain_id = w3.eth.chain_id
     except typer.Exit:
         raise
     except Exception as e:  # noqa: BLE001
-        console.print(f"[bold red]Error:[/bold red] could not connect to RPC {rpc_url}: {e}")
+        console.print(f"[bold red]Error:[/bold red] could not connect to RPC {redact_url(rpc_url)}: {e}")
         raise typer.Exit(1)
 
     try:
@@ -1016,12 +1017,12 @@ def _xns_setup(
     try:
         w3 = chain.get_w3(rpc_url)
         if not w3.is_connected():
-            rep.fail(output.EXIT_NO, f"RPC {rpc_url} is unreachable.", code="UNREACHABLE")
+            rep.fail(output.EXIT_NO, f"RPC {redact_url(rpc_url)} is unreachable.", code="UNREACHABLE")
         chain_id = w3.eth.chain_id
     except typer.Exit:
         raise
     except Exception as e:  # noqa: BLE001 -- surfaced to the user, not swallowed
-        rep.fail(output.EXIT_NO, f"could not connect to RPC {rpc_url}: {e}", code="UNREACHABLE")
+        rep.fail(output.EXIT_NO, f"could not connect to RPC {redact_url(rpc_url)}: {e}", code="UNREACHABLE")
 
     try:
         deployments = chain.load_deployments(deployments_file)

@@ -209,7 +209,8 @@ def run_retry_cycle(settings: Settings, *, now: float | None = None) -> RetryCyc
                 resp = httpx.post(
                     f"{settings.oracle_url.rstrip('/')}{endpoint_path}",
                     json=json.loads(payload_json),
-                    timeout=3.0,
+                    trust_env=False,
+            timeout=3.0,
                 )
                 resp.raise_for_status()
                 oracle_ack = _oracle_ack(resp, endpoint_path)

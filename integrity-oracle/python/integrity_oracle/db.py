@@ -186,12 +186,27 @@ class ShieldObsRecord:
 
 
 async def create_pool(database_url: str, max_connections: int = 5) -> asyncpg.Pool:
-    """Creates a connection pool to Postgres."""
+    """Creates a connection pool to Postgres.
+
+    A public host without sslmode=require+ is refused (transport_security);
+    when sslmode is present it is passed to asyncpg explicitly so TLS is
+    actually negotiated per the mode, never silently downgraded.
+    """
+    from urllib.parse import parse_qsl, urlparse
+
+    from integrity_oracle.transport_security import validate_database_url
+
+    validate_database_url(database_url)
+    sslmode = dict(parse_qsl(urlparse(database_url).query)).get("sslmode")
+    kwargs: dict = {}
+    if sslmode:
+        kwargs["ssl"] = sslmode
     return await asyncpg.create_pool(
         database_url,
         min_size=1,
         max_size=max_connections,
         timeout=5.0,
+        **kwargs,
     )
 
 

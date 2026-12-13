@@ -69,7 +69,9 @@ fn check_otlp_auth<T>(state: &AppState, request: &Request<T>) -> Result<(), Toni
         match auth_header {
             Some(value) => {
                 let value_str = value.to_str().unwrap_or("");
-                if value_str != expected_key && value_str != format!("Bearer {}", expected_key) {
+                if !crate::transport_security::constant_time_eq(value_str, expected_key)
+                    && !crate::transport_security::constant_time_eq(value_str, &format!("Bearer {}", expected_key))
+                {
                     return Err(TonicStatus::unauthenticated("invalid or missing api key"));
                 }
             }

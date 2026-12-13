@@ -110,3 +110,15 @@ def test_publish_once_keeps_scheduler_alive_when_discovery_is_unavailable(tmp_pa
     assert result["delivered"] == 1
     assert store.metrics()["sent"] == 1
     assert store.metrics()["discovery_error_total"] == 1
+
+
+def test_publisher_refuses_plaintext_public_shield_url(tmp_path):
+    import pytest
+
+    store = publisher.DeliveryStore(tmp_path / "publisher.sqlite3")
+    with pytest.raises(ValueError):
+        store.deliver_due("http://shield.example.com")
+    with pytest.raises(ValueError):
+        publisher._validate_url("https://user:pass@shield.example.com", "SHIELD_URL")
+    assert publisher._validate_url("http://127.0.0.1:8435", "SHIELD_URL")
+    assert publisher._validate_url("https://shield.example.com", "SHIELD_URL")

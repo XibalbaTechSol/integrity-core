@@ -1,9 +1,10 @@
 //! Route table. Kept separate from `handlers.rs` (pure path -> handler wiring, no logic)
 //! so the shape of the API surface is readable in one place.
 
+use axum::http::{header, HeaderValue, Method};
 use axum::routing::{get, post};
 use axum::Router;
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 use crate::handlers;
@@ -11,7 +12,26 @@ use crate::stream;
 use crate::subjects;
 use crate::AppState;
 
+/// CORS from `CORS_ALLOWED_ORIGINS` (config.rs): `*` only outside production,
+/// credentials never combined with a wildcard, methods/headers restricted to
+/// what the API actually uses (previously `CorsLayer::permissive()`).
+fn cors_layer(origins: &[String]) -> CorsLayer {
+    let layer = CorsLayer::new()
+        .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
+        .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION]);
+    if origins.iter().any(|o| o == "*") {
+        layer.allow_origin(AllowOrigin::any())
+    } else {
+        let parsed: Vec<HeaderValue> = origins
+            .iter()
+            .filter_map(|o| o.parse::<HeaderValue>().ok())
+            .collect();
+        layer.allow_origin(AllowOrigin::list(parsed)).allow_credentials(true)
+    }
+}
+
 pub fn router(state: AppState) -> Router {
+    let cors = cors_layer(&state.config.cors_allowed_origins);
     Router::new()
         .route("/v1/stream", get(stream::stream_events))
         .route("/v1/agent/{id}/stream", get(stream::stream_agent))
@@ -108,6 +128,6 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/leaderboard", get(handlers::get_leaderboard))
         .route("/healthz", get(|| async { "ok" }))
         .layer(TraceLayer::new_for_http())
-        .layer(CorsLayer::permissive())
+        .layer(cors)
         .with_state(state)
 }

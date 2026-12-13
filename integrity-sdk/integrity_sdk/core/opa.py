@@ -102,7 +102,9 @@ def entrypoint_path(entrypoint: str) -> str:
 
 class OpaClient:
     def __init__(self, base_url: str, *, timeout_seconds: float = 2.0):
-        self._base = base_url.rstrip("/")
+        from ..transport_security import validate_endpoint_url
+
+        self._base = validate_endpoint_url(base_url.rstrip("/"), name="OPA base_url")
         self._timeout = timeout_seconds
         # No ProxyHandler entries: never route the local policy sidecar through a proxy.
         self._opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))

@@ -144,6 +144,9 @@ def register_digest(
 
 
 def _post(stage: str, url: str, body: dict, timeout: float) -> dict:
+    from .transport_security import validate_endpoint_url
+
+    validate_endpoint_url(url, name="oracle_url")
     try:
         resp = requests.post(url, json=body, timeout=timeout)
     except requests.RequestException as exc:

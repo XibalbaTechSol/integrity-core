@@ -19,6 +19,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from app import ais_zone
+from app.transport_security import is_production_env, validate_endpoint_url
 
 load_dotenv()  # no-op in prod if no .env file is present; picks it up for local dev
 
@@ -352,6 +353,17 @@ class Settings:
 
     def __post_init__(self) -> None:
         # One __post_init__ only: a second definition in this class would silently replace this one.
+        # Secure transport: plaintext only to loopback/private/compose hosts; a
+        # public http:// OPA/oracle/RPC endpoint is refused at startup.
+        validate_endpoint_url(self.opa_url, name="OPA_URL")
+        validate_endpoint_url(self.oracle_url, name="ORACLE_URL")
+        validate_endpoint_url(self.rpc_url, name="RPC_URL", allow_sensitive_query=True)
+        if self.pack_opa_url:
+            validate_endpoint_url(self.pack_opa_url, name="BCC_PACK_OPA_URL")
+        if is_production_env() and self.cors_allowed_origins.strip() == "*":
+            raise ValueError(
+                "CORS_ALLOWED_ORIGINS=* is refused in production; list the dashboard origin(s) explicitly"
+            )
         if self.policy_engine not in ("rego", "pack", "wasm"):
             raise ValueError(f"BCC_POLICY_ENGINE must be 'rego', 'pack' or 'wasm', got {self.policy_engine!r}")
         if self.ais_zone_mode not in ais_zone.MODES:

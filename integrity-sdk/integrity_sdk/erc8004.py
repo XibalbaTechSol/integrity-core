@@ -556,7 +556,10 @@ def link_erc8004_with_oracle(
     timeout: float = 30.0,
 ) -> Erc8004Binding:
     """Call `POST /v1/agent/{did}/erc8004` to verify and bind an on-chain ERC-8004 identity."""
-    url = f"{oracle_url.rstrip('/')}/v1/agent/{did}/erc8004"
+    from .transport_security import validate_endpoint_url
+
+    oracle_url = validate_endpoint_url(oracle_url.rstrip("/"), name="oracle_url")
+    url = f"{oracle_url}/v1/agent/{did}/erc8004"
     body = {
         "chain_id": int(chain_id),
         "identity_registry_address": Web3.to_checksum_address(identity_registry_address),
@@ -611,7 +614,10 @@ def get_erc8004_from_oracle(
     timeout: float = 30.0,
 ) -> Optional[dict[str, Any]]:
     """Call `GET /v1/agent/{did}/erc8004` to read the Oracle's verified ERC-8004 binding row."""
-    url = f"{oracle_url.rstrip('/')}/v1/agent/{did}/erc8004"
+    from .transport_security import validate_endpoint_url
+
+    oracle_url = validate_endpoint_url(oracle_url.rstrip("/"), name="oracle_url")
+    url = f"{oracle_url}/v1/agent/{did}/erc8004"
     try:
         resp = requests.get(url, timeout=timeout)
     except requests.RequestException as exc:

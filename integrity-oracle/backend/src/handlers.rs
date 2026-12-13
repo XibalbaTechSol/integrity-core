@@ -1678,7 +1678,9 @@ fn check_oracle_api_key(state: &AppState, headers: &axum::http::HeaderMap) -> Re
         match auth_header {
             Some(value) => {
                 let value_str = value.to_str().unwrap_or("");
-                if value_str != expected_key && value_str != format!("Bearer {}", expected_key) {
+                if !crate::transport_security::constant_time_eq(value_str, expected_key)
+                    && !crate::transport_security::constant_time_eq(value_str, &format!("Bearer {}", expected_key))
+                {
                     return Err(AppError::Unauthorized);
                 }
             }

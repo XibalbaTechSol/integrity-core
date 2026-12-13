@@ -98,8 +98,15 @@ def configure_tracing(
         # Also stand up this SDK's own OTel providers pointed at the same place
         # (idempotent — see core.init_telemetry), so hand-rolled and MLflow
         # spans share one exporter.
+        if "://" in resolved_otlp:
+            from ..transport_security import validate_endpoint_url
+
+            validate_endpoint_url(resolved_otlp, name="otlp_endpoint")
         endpoint_hostport = resolved_otlp.replace("http://", "").replace("https://", "").rstrip("/")
-        init_telemetry(agent_id=agent_id, endpoint=endpoint_hostport)
+        init_telemetry(
+            agent_id=agent_id, endpoint=endpoint_hostport,
+            insecure=False if resolved_otlp.startswith("https://") else None,
+        )
         summary["sink"] = f"otlp:{resolved_otlp}"
     else:
         tracking_uri = mlflow_tracking_uri or f"file://{os.path.expanduser('~/.integrity/mlflow')}"

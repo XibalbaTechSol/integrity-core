@@ -11,6 +11,36 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlparse
+import ipaddress
+
+
+def _validate_url(url: str, name: str) -> str:
+    """Bearer tokens ride on these calls: plaintext only to internal hosts.
+
+    Mirrors integrity_sdk.transport_security (scripts run standalone, so the
+    check is duplicated rather than imported).
+    """
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    internal = (
+        host == "localhost"
+        or "." not in host
+        or host.endswith((".local", ".internal", ".test", ".invalid", ".localhost"))
+    )
+    if not internal:
+        try:
+            ip = ipaddress.ip_address(host)
+            internal = ip.is_loopback or ip.is_private or ip.is_link_local
+        except ValueError:
+            internal = False
+    if parsed.scheme not in ("http", "https") or not host:
+        raise ValueError(f"{name} must be an http(s) URL with a host")
+    if parsed.username or parsed.password:
+        raise ValueError(f"{name} must not embed credentials in the URL")
+    if parsed.scheme == "http" and not internal:
+        raise ValueError(f"refusing plaintext http:// to public host {host} for {name}; use https://")
+    return url
 
 
 def _request(url: str, payload: dict, token: str = "") -> dict:
@@ -72,6 +102,7 @@ class DeliveryStore:
         return delivery_id
 
     def deliver_due(self, shield_url: str) -> dict[str, int]:
+        shield_url = _validate_url(shield_url.rstrip("/"), "SHIELD_URL")
         with sqlite3.connect(self.path) as db:
             db.row_factory = sqlite3.Row
             rows = db.execute("SELECT * FROM policy_deliveries WHERE status='pending' AND next_attempt_at <= ? ORDER BY created_at LIMIT 100", (time.time(),)).fetchall()
@@ -107,11 +138,11 @@ class DeliveryStore:
 
 
 def publish_once(store: DeliveryStore) -> dict:
-    core = os.environ.get("CORE_ORACLE_URL", "http://127.0.0.1:8080").rstrip("/")
+    core = _validate_url(os.environ.get("CORE_ORACLE_URL", "http://127.0.0.1:8080").rstrip("/"), "CORE_ORACLE_URL")
     # The dedicated Shield backend used by the current local stack listens on
     # 8435. Retired control planes on 8421/8765 must never be selected by
     # default because they make discovery failures look like a Core outage.
-    shield = os.environ.get("SHIELD_URL", "http://127.0.0.1:8435").rstrip("/")
+    shield = _validate_url(os.environ.get("SHIELD_URL", "http://127.0.0.1:8435").rstrip("/"), "SHIELD_URL")
     tenant = os.environ["SHIELD_TENANT_ID"]
     policy = json.loads(os.environ.get("SHIELD_POLICY_JSON", '{"rules":[]}'))
     policy_version = str(os.environ.get("SHIELD_POLICY_VERSION", f"scheduler-{int(time.time())}"))

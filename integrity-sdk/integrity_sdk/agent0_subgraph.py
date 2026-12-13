@@ -131,6 +131,10 @@ class AgentSearchResult:
 
 
 def _post(url: str, query: str, variables: dict[str, Any], timeout: float) -> dict[str, Any]:
+    from .transport_security import validate_endpoint_url
+
+    # The Graph gateway key rides in the path by design; query-string keys are refused.
+    validate_endpoint_url(url, name="subgraph_url")
     try:
         resp = requests.post(url, json={"query": query, "variables": variables}, timeout=timeout)
     except requests.RequestException as exc:

@@ -105,6 +105,14 @@ pub struct Config {
     /// `PrivateKeySigner`'s `Debug` prints only the address, so `Config`'s derived `Debug`
     /// never prints the key.
     pub attester: Option<alloy::signers::local::PrivateKeySigner>,
+
+    /// Browser origins allowed by CORS (`CORS_ALLOWED_ORIGINS`). `*` only
+    /// outside production; unset in production means no browser origins.
+    pub cors_allowed_origins: Vec<String>,
+    /// OTLP/gRPC TLS identity (`OTLP_TLS_CERT_FILE`/`OTLP_TLS_KEY_FILE`).
+    /// Required for a non-loopback OTLP bind in production.
+    pub otlp_tls_cert_file: Option<String>,
+    pub otlp_tls_key_file: Option<String>,
 }
 
 impl Config {
@@ -112,6 +120,24 @@ impl Config {
         let database_url = require_env("DATABASE_URL")?;
         let redis_url = std::env::var("REDIS_URL").ok().filter(|v| !v.trim().is_empty());
         let rpc_url = env_or("RPC_URL", "http://localhost:8545");
+        // Secure transport, fail-closed at startup: plaintext only to
+        // loopback/private/compose hosts (see transport_security.rs).
+        crate::transport_security::validate_database_url(&database_url)?;
+        if let Some(url) = &redis_url {
+            crate::transport_security::validate_redis_url(url)?;
+        }
+        crate::transport_security::validate_endpoint_url(&rpc_url, "RPC_URL", true)?;
+        let cors_allowed_origins = crate::transport_security::parse_cors_origins(
+            std::env::var("CORS_ALLOWED_ORIGINS").ok().as_deref(),
+        )?;
+        if crate::transport_security::is_production_env()
+            && parse_optional_api_key(std::env::var("ORACLE_API_KEY").ok()).is_none()
+        {
+            return Err(
+                "ORACLE_API_KEY must be set in production (internal endpoints and OTLP                  auth are open without it)"
+                    .to_string(),
+            );
+        }
         let chain_id: u64 = env_or("CHAIN_ID", "31337")
             .parse()
             .map_err(|_| "CHAIN_ID must be a valid integer".to_string())?;
@@ -177,6 +203,9 @@ impl Config {
             agent_directory_finalized: env_or("AGENT_DIRECTORY_FINALIZED", "false").parse().map_err(|_| "AGENT_DIRECTORY_FINALIZED must be true or false" )?,
             shield_witness_dids,
             attester: parse_attester_key(std::env::var("ATTESTER_PRIVATE_KEY").ok())?,
+            cors_allowed_origins,
+            otlp_tls_cert_file: std::env::var("OTLP_TLS_CERT_FILE").ok().filter(|v| !v.trim().is_empty()),
+            otlp_tls_key_file: std::env::var("OTLP_TLS_KEY_FILE").ok().filter(|v| !v.trim().is_empty()),
         })
     }
 
@@ -207,6 +236,9 @@ impl Config {
             agent_directory_finalized: false,
             shield_witness_dids: std::collections::HashSet::new(),
             attester: None,
+            cors_allowed_origins: vec!["*".to_string()],
+            otlp_tls_cert_file: None,
+            otlp_tls_key_file: None,
         }
     }
 }

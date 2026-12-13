@@ -35,6 +35,12 @@ services:
         value: flag
       - key: AGENT_DIRECTORY_FINALIZED
         value: "false"
+      - key: INTEGRITY_ENV
+        value: production
+      - key: OTLP_GRPC_ADDR   # loopback only: no plaintext OTLP on a public bind
+        value: 127.0.0.1:4317
+      - key: CORS_ALLOWED_ORIGINS   # dashboard origin(s), comma-separated; set in the dashboard
+        sync: false
 keyValues:
   - name: integrity-oracle-kv
     plan: free

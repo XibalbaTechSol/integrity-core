@@ -115,7 +115,7 @@ def sync_one_agent(settings: Settings, agent_id: str, *, now: float) -> AgentSyn
         )
 
     try:
-        resp = httpx.get(f"{settings.oracle_url.rstrip('/')}/v1/agent/{agent_id}/ais", timeout=5.0)
+        resp = httpx.get(f"{settings.oracle_url.rstrip('/')}/v1/agent/{agent_id}/ais", trust_env=False, timeout=5.0)
         resp.raise_for_status()
         ais = resp.json()
     except (httpx.HTTPError, ValueError) as exc:
@@ -147,6 +147,7 @@ def sync_one_agent(settings: Settings, agent_id: str, *, now: float) -> AgentSyn
         vol_resp = httpx.get(
             f"{settings.oracle_url.rstrip('/')}/v1/agent/{agent_id}/telemetry/volume",
             params={"bucket": settings.dispute_lookback_bucket},
+            trust_env=False,
             timeout=5.0,
         )
         vol_resp.raise_for_status()
@@ -195,7 +196,7 @@ def run_sync_cycle(settings: Settings, *, now: float) -> SyncCycleResult:
     """
     cycle = SyncCycleResult()
     try:
-        resp = httpx.get(f"{settings.oracle_url.rstrip('/')}/v1/agents", timeout=10.0)
+        resp = httpx.get(f"{settings.oracle_url.rstrip('/')}/v1/agents", trust_env=False, timeout=10.0)
         resp.raise_for_status()
         agents = resp.json()
     except (httpx.HTTPError, ValueError) as exc:

@@ -1042,7 +1042,7 @@ async def get_clinical_allowlist() -> ClinicalAllowlistResponse:
         return ClinicalAllowlistResponse(agents=pack_policy.allowlist.current())
     url = f"{default_settings.opa_url.rstrip('/')}/v1/data/clinical_allowlist/agents"
     try:
-        async with httpx.AsyncClient(timeout=default_settings.opa_timeout_seconds) as client:
+        async with httpx.AsyncClient(trust_env=False, timeout=default_settings.opa_timeout_seconds) as client:
             resp = await client.get(url)
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"OPA unreachable: {exc}") from exc
@@ -1078,7 +1078,7 @@ async def set_clinical_allowlist(request: ClinicalAllowlistRequest) -> ClinicalA
         )
     url = f"{default_settings.opa_url.rstrip('/')}/v1/data/clinical_allowlist/agents"
     try:
-        async with httpx.AsyncClient(timeout=default_settings.opa_timeout_seconds) as client:
+        async with httpx.AsyncClient(trust_env=False, timeout=default_settings.opa_timeout_seconds) as client:
             resp = await client.put(url, json=request.agents)
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"OPA unreachable: {exc}") from exc

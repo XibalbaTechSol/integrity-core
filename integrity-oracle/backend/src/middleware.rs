@@ -16,7 +16,8 @@ pub async fn auth_middleware(
         let is_valid = match auth_header {
             Some(header_value) => {
                 if let Ok(value_str) = header_value.to_str() {
-                    value_str == expected_key || value_str == format!("Bearer {}", expected_key)
+                    crate::transport_security::constant_time_eq(value_str, expected_key)
+                        || crate::transport_security::constant_time_eq(value_str, &format!("Bearer {}", expected_key))
                 } else {
                     false
                 }

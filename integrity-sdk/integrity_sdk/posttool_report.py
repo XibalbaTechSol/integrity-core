@@ -33,6 +33,9 @@ def submit_effect_report(
     """
     import requests
     from .telemetry.core import get_tracer
+    from .transport_security import validate_endpoint_url
+
+    oracle_url = validate_endpoint_url(oracle_url.rstrip("/"), name="oracle_url")
 
     tracer = get_tracer("integrity_sdk.posttool_report")
     with tracer.start_as_current_span("integrity.posttool.effect_report") as span:

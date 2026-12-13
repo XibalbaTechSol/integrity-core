@@ -12,6 +12,8 @@ from typing import Any, Callable, Iterable, Mapping
 
 import requests
 
+from ..transport_security import validate_endpoint_url
+
 
 def _timestamp_ns(value: Any) -> str:
     try:
@@ -34,7 +36,10 @@ def _records(events: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
 class HttpTelemetryTransport:
     def __init__(self, base_url: str, *, bearer_token: str | None = None,
                  path: str = "/v1/telemetry", timeout: float = 10.0) -> None:
-        self.base_url = base_url.rstrip("/")
+        self.base_url = validate_endpoint_url(
+            base_url.rstrip("/"), name="telemetry transport base_url",
+            bearer_credential=bool(bearer_token),
+        )
         self.path = "/" + path.lstrip("/")
         self.bearer_token = bearer_token
         self.timeout = timeout
@@ -53,7 +58,8 @@ class HttpTelemetryTransport:
         for attempt in range(1, max_attempts + 1):
             try:
                 response = requests.post(f"{self.base_url}{self.path}", json=request,
-                                         headers=headers, timeout=self.timeout)
+                                         headers=headers, timeout=self.timeout,
+                                         proxies={"http": None, "https": None})
                 status = getattr(response, "status_code", 200)
                 if status >= 500 or status == 429:
                     response.raise_for_status()
@@ -97,7 +103,8 @@ class OTLPHttpTransport(HttpTelemetryTransport):
         self.last_attempts = []
         for attempt in range(1, max_attempts + 1):
             try:
-                response = requests.post(f"{self.base_url}{self.path}", json=payload, headers=headers, timeout=self.timeout)
+                response = requests.post(f"{self.base_url}{self.path}", json=payload, headers=headers, timeout=self.timeout,
+                                         proxies={"http": None, "https": None})
                 status = getattr(response, "status_code", 200)
                 if status >= 500 or status == 429:
                     response.raise_for_status()
