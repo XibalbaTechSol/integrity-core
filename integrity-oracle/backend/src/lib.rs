@@ -29,6 +29,7 @@ pub mod ratelimit;
 pub mod routes;
 pub mod span_schema;
 pub mod stream;
+pub mod subjects;
 pub mod trace_tree;
 pub mod verification;
 

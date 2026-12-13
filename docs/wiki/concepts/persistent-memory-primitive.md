@@ -2,7 +2,7 @@
 title: Persistent Memory, Genesis Root & Lineage
 acronyms: []
 created: 2026-07-29
-updated: 2026-11-07
+updated: 2026-12-13
 type: concept
 tags: [identity, cryptography, compliance, memory, cortex]
 confidence: high
@@ -18,6 +18,8 @@ source_files:
 
 The agent controls a durable state vault whose commitments are Merkle-anchored on its own `StateAnchor` contract. In multi-agent and active-inference deployments, these state roots represent structured knowledge graph checkpoints maintained by [Super-Cortex](https://cortex-managed-pilot.onrender.com).
 
+> **Developer guide:** configuring the TrustVault bridge and storage backends is covered in [Memory Bridge Configuration](memory-bridge-configuration.md); this page covers the primitive itself (genesis root and lineage).
+>
 > **Primitive #1 of four.** See [The Four Foundational Primitives](foundational-primitives.md)
 > for how memory relates to ownership, authority and reputation.
 
@@ -36,7 +38,7 @@ The spec's first foundational primitive (§4.1) is **Persistent Memory**, on the
 principle of *continuity of the economic agent*. It is realized through the
 **existing** [`StateAnchor`](../entities/contracts.md) — primitive #2 of the
 seven — not through a new per-agent contract. The
-[PrimitiveSet stays 7 addresses](agent-primitives.md); no factory, registry, or
+The legacy [7-clone PrimitiveSet](agent-primitives.md) is historical; current registration uses shared singletons (see agent-primitives). No factory, registry, or
 `resolveDID` change is implied.
 
 The reasoning is the credit-score analogy the whole protocol derives from

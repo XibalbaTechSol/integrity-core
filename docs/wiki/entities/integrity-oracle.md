@@ -1,7 +1,7 @@
 ---
 title: integrity-oracle
 created: 2026-07-07
-updated: 2026-12-09
+updated: 2026-12-13
 type: entity
 tags: [infrastructure, metrics, layer-2, oracle, render, supabase, python]
 confidence: high
@@ -34,21 +34,21 @@ source_files:
 
 The deterministic physics engine and scoring oracle of the Integrity Protocol AI Agent Control Layer (Rust, Axum, Postgres/Supabase, Redis, `alloy`). It ingests agent telemetry, recomputes the [Agent Integrity Score (AIS)](../concepts/ais.md) from raw execution evidence, and independently verifies agents' on-chain state on Base L2 — so no downstream system has to trust an agent's self-reported claims.
 
-Hosted in production on Render at [`https://integrity-oracle.onrender.com`](https://integrity-oracle.onrender.com), backed by Supabase PostgreSQL. Per §6.10 of the interface contract, this is the **only** backend that ever reads on-chain state directly.
+The Rust oracle is the **canonical** implementation and the deployed oracle (Google Cloud), backed by PostgreSQL. Per §6.10 of the interface contract, this is the **only** backend that ever reads on-chain state directly. (Older Render/Supabase pilot references elsewhere are historical.)
+
+> **Two implementations; Rust canonical, Python parity in progress.** The canonical, deployed oracle is Rust/Axum (`integrity-oracle/backend/` + `scoring-core/` crate) on Google Cloud. `integrity-oracle/python/` is a parallel FastAPI port held to a parity requirement against the Rust oracle; subject registration was ported to Rust 2026-12-13 so `integrity init` + v2 `register` no longer 404; full parity is not yet demonstrated — Python lacks 7 Rust routes (locked in `python/tests/test_route_parity.py`) and handler-level behavior still differs, and the Python port is not the deployed service. Divergences resolve in favor of Rust until parity is demonstrated. The Oracle never writes chain; AIS checkpoints are posted by bcc_middleware to `AISRegistry`. ZKP implementation is being revisited: no proof is verified today (`zk_verified=false` hardcoded; verifier interfaces remain in code, testnet verifier placeholder — see [ZKP current status](../concepts/zkp.md)).
 
 ## Table of contents
 
 - [Workspace & Dual Implementations](#workspace-dual-implementations)
 - [HTTP API](#http-api)
   - [GET /v1/agent/{id}/telemetry, GET /v1/agent/{id}/traces](#get-v1-agent-id-telemetry-get-v1-agent-id-traces)
-  - [GET /v1/markets, GET /v1/markets/{id} (§6.9)](#get-v1-markets-get-v1-markets-id-6-9)
   - [GET /v1/leaderboard](#get-v1-leaderboard)
   - [Contract-ownership + Integrity Health reads: GET /v1/agent/{id}/contracts, /baas](#contract-ownership-integrity-health-reads-get-v1-agent-id-contracts-baas)
   - [Verifiable Credentials: GET /v1/agent/{id}/vc](#verifiable-credentials-get-v1-agent-id-vc)
   - [Network benchmarks + protocol stats: GET /v1/benchmarks, /v1/stats](#network-benchmarks-protocol-stats-get-v1-benchmarks-v1-stats)
   - [XNS handle directory (Oracle-local, primary): GET /v1/xns/available, GET /v1/xns/handle/{handle}, POST /v1/xns/claim](#xns-handle-directory-oracle-local-primary-get-v1-xns-available-get-v1-xns-handle-handle-post-v1-xns-claim)
   - [On-chain XNS alias resolution (secondary): GET /v1/xns/resolve?handle=, GET /v1/agent/{id}/handle](#on-chain-xns-alias-resolution-secondary-get-v1-xns-resolve-handle-get-v1-agent-id-handle)
-  - [Governance: GET /v1/governance/proposals](#governance-get-v1-governance-proposals)
   - [GET /v1/agent/{id}/wallet](#get-v1-agent-id-wallet)
   - [Server-side telemetry-signal re-derivation (derive.rs)](#server-side-telemetry-signal-re-derivation-derive-rs)
   - [Signed telemetry schema v3 (handlers.rs + spanschema.rs)](#signed-telemetry-schema-v3-handlers-rs-spanschema-rs)
@@ -64,15 +64,11 @@ Hosted in production on Render at [`https://integrity-oracle.onrender.com`](http
 
 ## Workspace & Dual Implementations
 
-The Oracle codebase supports both the live Rust service and an active phased Python port (`integrity-oracle/python/`):
+The Oracle codebase contains the canonical Rust service and a Python port
+under a parity requirement (`integrity-oracle/python/`):
 
-- **`integrity-oracle/scoring-core` (Rust)** — dependency-free; the original reference implementation of the AIS formula.
-- **`integrity-oracle/backend` (Rust)** — Axum server, sqlx persistence, Redis rate limiting, `bb verify` ZK verification, Merkle building, and the `alloy` on-chain read client.
-- **`integrity-oracle/python` (Python 3.12, `uv`)** — Phased 1:1 port of the oracle stack:
-  - **Phase 1 [MERGED, PR #254]**: 1:1 mathematical parity for scoring-core (`integrity_oracle.scoring.ais` passing all zone/reward/token vectors), modular crypto (`integrity_oracle.crypto` with RFC 8785 JCS, Ed25519, EIP-191, NIST FIPS 204 ML-DSA-44/65/87, and hybrid post-quantum), Merkle tree, AWS Nitro attestation, and domain modules (`config`, `error`, `phi`, `identity`, `span_schema`, `trace_tree`, `vc`, `derive`, `erc8004`, `anchor_coverage`).
-  - **Phase 2 [IN PROGRESS]**: Async infrastructure (`db.py` asyncpg, `ratelimit.py` Redis, `chain.py` web3.py, `otlp.py` protobuf, `stream.py` SSE, KYC/verification/reconciliation).
-  - **Phase 3 [PLANNED]**: FastAPI HTTP surface (`handlers.py`, `routes.py`, `middleware.py`, `openapi.py`, `main.py`).
-  - **Phase 4 [PLANNED]**: Deployment cutover (Dockerfile, Render, docker-compose) and Rust retirement.
+- **`integrity-oracle/backend` + `integrity-oracle/scoring-core` (Rust)** — canonical and deployed (Google Cloud); `scoring-core` is the reference implementation of the AIS formula.
+- **`integrity-oracle/python` (Python 3.12, `uv`)** — parallel port (scoring, crypto, domain modules, and a FastAPI HTTP surface exist in-tree) that **must reach parity** with the Rust oracle's scoring, routes, and behavior before it may be treated as equivalent or deployed in its place. Subject routes are now identical; 7 routes remain missing in Python and handler-level divergences remain (see current-architecture). It is not primary and not the deployed service; there is no scheduled Rust retirement.
 
 ## HTTP API
 
@@ -105,13 +101,10 @@ POST /v1/agent/{id}/verify/{verification_id}/revoke/challenge
 POST /v1/agent/{id}/verify/{verification_id}/revoke
 GET  /v1/traces/{trace_id}
 POST /v1/telemetry/ingest
-GET  /v1/markets
-GET  /v1/markets/{id}
 GET  /v1/leaderboard
 GET  /v1/benchmarks
 GET  /v1/stats
 GET  /v1/xns/resolve?handle=<h>
-GET  /v1/governance/proposals
 GET  /v1/stream
 GET  /v1/agent/{id}/stream
 GET  /healthz
@@ -151,37 +144,6 @@ the underlying agent identity remains listable. Leaderboard snapshots and freshn
 keyed by chain and each refresh atomically replaces that chain's derived rows, preventing stale
 entries from surviving a partial current-chain resolution. This is a cache-isolation property,
 not proof that a matching-chain cached row is fresh or that the chain itself is available.
-
-### `GET /v1/markets`, `GET /v1/markets/{id}` (§6.9)
-
-Real reads of every `IntegrityMarket` clone via `MarketFactory`. Enumeration is
-concurrent (`futures::future::join_all`), not a serial loop, and cached in Postgres
-(`markets_cache` + a single-row `markets_index_sync` marker) behind a 30s staleness
-window (`handlers::MARKETS_CACHE_STALENESS_SECS`) — a documented tradeoff between RPC
-load and freshness, not silent staleness. On a cache miss/stale hit, `list_markets`
-re-enumerates `MarketFactory.allMarketsCount()` (not just refreshes existing rows) so a
-newly-created market is actually discovered.
-
-`GET /v1/markets/{id}` (`{id}` = the market's contract address) returns `question`,
-`outcomeCount`, `resolved`, `winningOutcome`, `resolveDeadline`, `totalStaked`, and
-`outcomeStaked` per outcome (the real pari-mutuel pool — cheap public-getter reads).
-An optional `?agent=0x...` query param adds a real, single `getPosition` read as
-`your_position`. **Documented gap:** enumerating every holder's position across a
-market requires indexing `PositionEntered` events, which this pass does not build —
-`positions_note` in the response says so explicitly rather than silently omitting it.
-
-Uint256 amounts (`min_ais_to_enter`, `total_staked`, `outcome_staked[i]`) are always
-decimal **strings** in both the DB (`TEXT`, not a numeric type sqlx isn't configured
-for) and the JSON DTOs — a `uint256` can exceed both `i64` and `f64`'s safe integer
-range.
-
-**Contract-vs-brief discrepancy found while building this:** `MarketFactory` has no
-`allMarkets() returns (address[])` getter — `address[] public allMarkets` only
-auto-generates an indexed `allMarkets(uint256) returns (address)` getter. Enumeration
-is `allMarketsCount()` + concurrent `allMarkets(i)` reads
-(`ChainClient::all_market_addresses`). By-creator listing uses the real
-`getMarketsByCreator(address) returns (address[])` function, not the
-`marketsByCreator` mapping's auto-getter (which also needs an index).
 
 ### `GET /v1/leaderboard`
 
@@ -250,17 +212,6 @@ error. `/agent/{id}/handle` is the reverse: an agent's `primaryHandle`. Both ret
 Oracle-claimed handle is not yet built (`XNSRegisterForm.tsx`, which wrote directly to this
 contract, was removed 2026-09-26 — see PRODUCTION_GAPS.md #71 — because it bypassed the
 Oracle-local uniqueness table and could disagree with it about who holds a handle).
-
-### Governance: `GET /v1/governance/proposals`
-
-Live enumeration of `IntegrityGovernance` proposals by index (`ChainClient::read_proposals`:
-`proposalCount()` then `getProposal(i)` + `state(i)` for `i in 1..=count`, 1-based,
-newest-first — an index loop, deliberately not log-scanning). Each DTO carries proposer,
-target, FOR/AGAINST tallies (decimal-string wei of ITK), the timelock ETA, and the
-derived `state` (`Active`/`Defeated`/`Succeeded`/`Queued`/`Executed`/`Expired`/`Canceled`).
-Returns `MissingSingleton` (**HTTP 400**) until `IntegrityGovernance` is deployed; the
-dashboard's `GovernancePanel`/`GuardianPilot` degrade to their honest "Not Yet Live"
-state on that (never a live-but-empty proposal list). See [Governance](../concepts/governance.md).
 
 ### `GET /v1/agent/{id}/wallet`
 
@@ -436,7 +387,6 @@ numeric-vs-string-field scan boundary), plus a real full-stack e2e (`tests/e2e.r
 deploys the market layer as part of genesis) + a real SDK-registered agent + Postgres
 + Redis + the HTTP server, and asserts accept-correct / reject-fabricated primitives,
 AIS scoring, the live compliance read, a real (empty, pre-any-market) `GET
-/v1/markets`, a real one-entry `GET /v1/leaderboard`, a real `GET
 /v1/agent/{id}/wallet` balance read, the PHI backstop's real HTTP-level 400, and —
 new — `oracle_e2e_recomputed_grounding_overrides_inflated_client_claim`, proving an
 agent that claims an inflated grounding score while its own signed `otel_spans`

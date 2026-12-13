@@ -2,13 +2,12 @@
 
 ## Domain
 The compiled knowledge base for the Integrity Protocol monorepo: on-chain
-agent identity/reputation, zero-knowledge attestation, behavioral policy
-gating, off-chain scoring, and the SDK/CLI/dashboard/demo that use them.
+agent identity/reputation, signed receipts and offline verification (ZK proving was cut; only verifier interfaces remain), behavioral policy
+gating, off-chain scoring, and the SDK/CLI that use them (the dashboard/console lives in the separate `integrity-console` repository).
 
 ## Conventions
 - **Canonical source**: `integrity-core/docs/wiki/` on the main branch is the
-  only authoring source of truth. `integrity-dashboard/`'s `/wiki` route (a
-  component of this repository) and the repository's GitHub Wiki are generated,
+  only authoring source of truth. the `integrity-console` repository's `/wiki` route and the repository's GitHub Wiki are generated,
   read-only projections of these files. Do not author or reconcile content in a
   downstream mirror; the next sync may overwrite it.
 - **Table of contents**: every canonical article contains a generated
@@ -69,11 +68,11 @@ source_files:
 ```text
 integrity-core/docs/wiki
         ├── scripts/sync_wiki.py ──> GitHub Wiki
-        └── integrity-dashboard/scripts/sync-wiki.mjs ──> integrity-dashboard/'s /wiki route
+        └── integrity-console sync ──> integrity-console's /wiki route
 ```
 
 The GitHub Wiki mirror is flattened to satisfy GitHub Wiki routing, while
-`integrity-dashboard/` stores a generated JSON snapshot for fast rendering. Those packaging
+`integrity-console` stores a generated JSON snapshot for fast rendering. Those packaging
 differences do not create independent content ownership — both consumers read the same
 canonical `docs/wiki/` source in this repository.
 

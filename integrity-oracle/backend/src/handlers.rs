@@ -1025,10 +1025,64 @@ pub async fn xns_resolve(
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct ClaimXnsHandleRequest {
-    /// The agent claiming this handle. Need not exist in `agents` -- see migration
+    /// The agent claiming this handle: a `did:integrity:<fingerprint>` whose key
+    /// signs the claim proof below. Need not exist in `agents` -- see migration
     /// 0022's header note: an agent may hold a handle without ever registering on-chain.
     pub agent_id: String,
     pub handle: String,
+    /// Legacy Ed25519 public key (32 bytes hex) the `agent_id` DID commits to.
+    /// Optional when `pubkey_multibase` is supplied; one of the two is required.
+    #[serde(default)]
+    pub ed25519_pubkey_hex: Option<String>,
+    /// Self-describing multibase public key for modular suites (see
+    /// `OffchainRegisterRequest::pubkey_multibase`).
+    #[serde(default)]
+    pub pubkey_multibase: Option<String>,
+    /// Unix seconds the claim proof was signed; accepted within +/-300 s of server time.
+    #[serde(default)]
+    pub timestamp: Option<i64>,
+    /// Hex signature over the RFC 8785 canonical JSON claim statement
+    /// (`integrity.xns.claim.v1`, binding agent_id, handle, pubkey, timestamp).
+    #[serde(default)]
+    pub signature: Option<String>,
+}
+
+/// Authenticate a claim before any on-chain check or DB write: the caller must prove
+/// possession of the key `agent_id` commits to, over a statement naming this handle.
+/// Missing proof fields are a 401 (unauthenticated), malformed encodings a 400, and a
+/// wrong signer / DID-key mismatch / stale timestamp a 401 -- the same mapping as
+/// off-chain registration (`precheck_offchain_registration`).
+fn verify_xns_claim_request(req: &ClaimXnsHandleRequest, now: i64) -> Result<(), AppError> {
+    use crate::offchain_registration::{
+        verify_xns_claim_modular_proof, verify_xns_claim_proof, ProofError,
+    };
+
+    let missing = |what: &str| {
+        AppError::ClaimProofRejected(format!(
+            "missing {what}: a signed integrity.xns.claim.v1 proof is required"
+        ))
+    };
+    let timestamp = req.timestamp.ok_or_else(|| missing("timestamp"))?;
+    let signature = req
+        .signature
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| missing("signature"))?;
+    let verified = if let Some(mb) = req.pubkey_multibase.as_deref().filter(|s| !s.is_empty()) {
+        verify_xns_claim_modular_proof(&req.agent_id, &req.handle, mb, timestamp, signature, now)
+    } else if let Some(pk) = req.ed25519_pubkey_hex.as_deref().filter(|s| !s.is_empty()) {
+        verify_xns_claim_proof(&req.agent_id, &req.handle, pk, timestamp, signature, now)
+    } else {
+        return Err(missing("ed25519_pubkey_hex/pubkey_multibase"));
+    };
+    verified.map(|_| ()).map_err(|e| match e {
+        ProofError::MalformedDid | ProofError::MalformedPubkey | ProofError::MalformedSignature => {
+            AppError::BadRequest(e.to_string())
+        }
+        ProofError::DidKeyMismatch | ProofError::BadSignature | ProofError::Stale => {
+            AppError::ClaimProofRejected(e.to_string())
+        }
+    })
 }
 
 #[utoipa::path(
@@ -1037,7 +1091,8 @@ pub struct ClaimXnsHandleRequest {
     request_body = ClaimXnsHandleRequest,
     responses(
         (status = 200, description = "Handle claimed", body = XnsHandleDto),
-        (status = 400, description = "Malformed handle"),
+        (status = 400, description = "Malformed handle, DID, key or signature encoding"),
+        (status = 401, description = "Missing claim proof, DID does not match key, bad signature, or timestamp outside the window"),
         (status = 409, description = "Handle taken (in the Oracle directory or on-chain XNS), or this agent already holds a different one"),
         (status = 503, description = "On-chain XNS could not be checked; the claim fails closed"),
     ),
@@ -1048,6 +1103,7 @@ pub async fn xns_claim(
     Json(req): Json<ClaimXnsHandleRequest>,
 ) -> Result<Json<XnsHandleDto>, AppError> {
     validate_xns_handle(&req.handle)?;
+    verify_xns_claim_request(&req, Utc::now().timestamp())?;
     // One namespace of handles: never claim off-chain what an agent holds on-chain, and fail
     // closed (503) when that cannot be checked. A concurrent on-chain register between this read
     // and the insert is not prevented (XNS cannot consult this directory); availability reports
@@ -5543,6 +5599,98 @@ mod xns_availability_tests {
             axum::response::IntoResponse::into_response(unverified).status(),
             axum::http::StatusCode::SERVICE_UNAVAILABLE
         );
+    }
+
+    // ---- claim authentication (verify_xns_claim_request, before any DB write) ----
+
+    const CLAIM_NOW: i64 = 1_800_000_000;
+
+    fn claim_agent(seed: u8) -> (ed25519_dalek::SigningKey, String, String) {
+        use sha2::Digest as _;
+        let sk = ed25519_dalek::SigningKey::from_bytes(&[seed; 32]);
+        let pk = sk.verifying_key().to_bytes();
+        let did = format!("did:integrity:{}", hex::encode(sha2::Sha256::digest(pk)));
+        (sk, did, hex::encode(pk))
+    }
+
+    fn claim_request(seed: u8, handle: &str, ts: i64) -> ClaimXnsHandleRequest {
+        use ed25519_dalek::Signer as _;
+        let (sk, did, pk) = claim_agent(seed);
+        let sig = hex::encode(
+            sk.sign(&crate::offchain_registration::xns_claim_signing_message(
+                &did, handle, &pk, ts,
+            ))
+            .to_bytes(),
+        );
+        ClaimXnsHandleRequest {
+            agent_id: did,
+            handle: handle.to_string(),
+            ed25519_pubkey_hex: Some(pk),
+            pubkey_multibase: None,
+            timestamp: Some(ts),
+            signature: Some(sig),
+        }
+    }
+
+    fn claim_status(req: &ClaimXnsHandleRequest) -> u16 {
+        match verify_xns_claim_request(req, CLAIM_NOW) {
+            Ok(()) => 200,
+            Err(e) => axum::response::IntoResponse::into_response(e).status().as_u16(),
+        }
+    }
+
+    #[test]
+    fn claim_valid_proof_accepted() {
+        assert_eq!(claim_status(&claim_request(7, "atlas", CLAIM_NOW)), 200);
+    }
+
+    #[test]
+    fn claim_without_proof_rejected_401() {
+        let (_, did, _) = claim_agent(7);
+        let req = ClaimXnsHandleRequest {
+            agent_id: did,
+            handle: "atlas".to_string(),
+            ed25519_pubkey_hex: None,
+            pubkey_multibase: None,
+            timestamp: None,
+            signature: None,
+        };
+        assert_eq!(claim_status(&req), 401);
+        // Partial proof (signature but no pubkey/timestamp) is still unauthenticated.
+        let mut partial = claim_request(7, "atlas", CLAIM_NOW);
+        partial.ed25519_pubkey_hex = None;
+        assert_eq!(claim_status(&partial), 401);
+    }
+
+    #[test]
+    fn claim_wrong_signer_rejected_401() {
+        use ed25519_dalek::Signer as _;
+        let mut req = claim_request(7, "atlas", CLAIM_NOW);
+        let (attacker, _, _) = claim_agent(9);
+        req.signature = Some(hex::encode(
+            attacker
+                .sign(&crate::offchain_registration::xns_claim_signing_message(
+                    &req.agent_id,
+                    "atlas",
+                    req.ed25519_pubkey_hex.as_deref().unwrap(),
+                    CLAIM_NOW,
+                ))
+                .to_bytes(),
+        ));
+        assert_eq!(claim_status(&req), 401);
+    }
+
+    #[test]
+    fn claim_stale_timestamp_rejected_401() {
+        let req = claim_request(7, "atlas", CLAIM_NOW - 301);
+        assert_eq!(claim_status(&req), 401);
+    }
+
+    #[test]
+    fn claim_proof_for_different_handle_rejected_401() {
+        let mut req = claim_request(7, "atlas", CLAIM_NOW);
+        req.handle = "other".to_string();
+        assert_eq!(claim_status(&req), 401);
     }
 
     #[test]

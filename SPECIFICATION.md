@@ -1,7 +1,7 @@
 # Integrity Protocol & Core Engine — System Specification
 
 **Version:** 3.0.0  
-**Updated:** 2026-12-09  
+**Updated:** 2026-12-13  
 **Status:** Authoritative (Normative Specification)  
 **Repository:** `XibalbaTechSol/integrity-core`  
 
@@ -31,7 +31,9 @@ Integrity Protocol transforms agent execution into a **closed-loop feedback-cont
 > **Architectural Changes (Late 2026 Overhaul):**
 > 1. **Removal of Legacy 7-Primitives:** The older on-chain monolithic registry of 7 separate agent primitives was deprecated and deleted in favor of lean, modular primitives: **Identity (`did:integrity`), Wallet Custody ($I_1$), and Graph Memory**.
 > 2. **Kernel Modularization:** The experimental monolithic kernel was removed from active `main` execution paths. Execution policies and custody gating are enforced via clean modular contracts (`IntegrityHook.sol`, `IntegrityGuard.sol`, and safe session-key modules) rather than an unswappable monolithic kernel.
-> 3. **Python Oracle Port:** The Rust-based oracle backend is ported to Python (`integrity-oracle/python/`) for architectural uniformity across the data science, machine learning, and agent stack.
+> 3. **Rust Oracle Canonical, Python Parity Port:** The Rust oracle (`integrity-oracle/backend/` + `integrity-oracle/scoring-core/`) is the canonical implementation and is the deployed oracle (Google Cloud). The Python port (`integrity-oracle/python/`) is **not** primary and is not the deployed service; it is held to a parity requirement against the Rust oracle (see §5), and parity work is in progress — the two are not yet route/behavior-identical.
+> 4. **ZKP Revisited, Not a Current Component:** There is no `integrity-zkp/` component, circuit, or prover in this repository today. ZKP implementation is being revisited; the verifier interfaces remain in code (`contracts/src/oracle/IZkVerifier.sol`, `VerifierRegistry.sol`, `RejectAllZkVerifier.sol`) and the testnet verifier is a placeholder that does not verify real proofs. Historical ZKP design pages are archived under `docs/archive/2026-12/wiki/`.
+> 5. **Console Extracted:** The dashboard and user API (`integrity-dashboard`, `integrity-userapi`) are not components of this repository; they live in the separate `integrity-console` repository.
 
 ```mermaid
 flowchart TD
@@ -47,7 +49,7 @@ flowchart TD
     end
 
     subgraph OracleEngine["Verification & Scoring Engine"]
-        Oracle["Integrity Oracle (Python 3.12)<br/>AIS Scoring & Dual-Witness Verification"]
+        Oracle["Integrity Oracle (Rust/Axum, canonical, deployed Google Cloud)<br/>AIS Scoring & Dual-Witness Verification"]
     end
 
     subgraph OnChainSettlement["On-Chain Settlement (Base L2)"]
@@ -91,22 +93,31 @@ Agents must never hold unconstrained raw private keys in plaintext memory. Key o
 integrity-core/
 ├── bcc_middleware/          # Bounded Context Constraint interception engine (FastAPI)
 ├── contracts/               # EVM Smart Contracts (Foundry, Solidity 0.8.28)
+│   ├── src/core/            # SovereignAgent and execution-policy interfaces
 │   ├── src/framework/       # AgentRegistry, LineageRegistry, PrimitivesFactory
+│   ├── src/health/          # ComplianceGate, SmartBAA, health registries
+│   ├── src/kernel/          # ERC-8004 registry, identity read facade
+│   ├── src/oracle/          # Legacy oracle contracts incl. ZK verifier interfaces (IZkVerifier, VerifierRegistry, RejectAllZkVerifier)
 │   ├── src/wallet/          # IntegrityHook, IntegrityGuard, SafeAccountVerifier
 │   └── src/trust/           # StakeVault, AISRegistry, ActionAnchor, PolicyRegistry
 ├── integrity-cli/           # Developer command-line tool (Python / Typer)
-├── integrity-oracle/        # Verification oracle & AIS scoring engine (Python 3.12)
-│   ├── python/              # Primary Python scoring core, crypto, and telemetry handlers
-│   └── backend/             # Legacy Rust backend (under Python port phase 2)
+├── integrity-oracle/        # Verification oracle & AIS scoring engine
+│   ├── backend/             # Canonical Rust/Axum oracle (deployed, Google Cloud)
+│   ├── scoring-core/        # Canonical Rust AIS scoring crate
+│   └── python/              # Python port — parity requirement vs Rust, parity work in progress; not primary, not deployed
 ├── integrity-sdk/           # Python agent integration SDK & runtime hooks
-├── integrity-zkp/           # Zero-Knowledge proof verifiers and circuits
-├── packs/                   # Policy packs (BCC, Base, HIPAA, Financial)
+├── packs/                   # Policy packs (base, bcc, hipaa)
 ├── docs/                    # Architectural documents, guides, and runbooks
 ├── spec/                    # Invariant specifications and schema contracts
 ├── README.md                # Repository onboarding guide
 ├── SPECIFICATION.md         # Authoritative protocol specification (this document)
 └── IMPLEMENTATION_PLAN.md   # Unified cross-product execution roadmap
 ```
+
+Not in this repository: `integrity-dashboard` and `integrity-userapi` live in
+`integrity-console`; there is no `integrity-zkp/` component (ZKP implementation
+being revisited — verifier interfaces remain in `contracts/src/oracle/`,
+testnet verifier placeholder).
 
 ---
 
@@ -115,3 +126,5 @@ integrity-core/
 1. **RFC 8785 Canonical JSON:** All signed telemetry, BCC commitments, and proof manifests MUST be formatted using RFC 8785 canonical serialization before hashing.
 2. **Multiplicative Scoring:** AIS implementations MUST strictly enforce zero-collapse on compliance or grounding violations.
 3. **Fail-Closed Gatekeeping:** If BCC Middleware, policy engines, or oracles become unreachable, autonomous actions with external side effects MUST fail closed.
+4. **Oracle Parity:** The Rust oracle is canonical. The Python port (`integrity-oracle/python/`) MUST maintain parity with the Rust oracle's scoring, routes, and behavior before it may be treated as equivalent or deployed in its place; until parity is demonstrated, divergences resolve in favor of the Rust implementation. Parity work is in progress.
+5. **ZKP Honesty:** No component may claim ZK verification until a real verifier replaces the testnet placeholder and is exercised on-chain; the in-code verifier interfaces (`IZkVerifier`, `VerifierRegistry`, `RejectAllZkVerifier`) are the integration surface for the revisited ZKP implementation.

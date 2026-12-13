@@ -86,4 +86,4 @@ Xibalba's interface work draws from Perplexity's orientation and provenance, Not
 
 Xibalba may read and organize authorized Google Workspace data and prepare proposed actions. External mutations, including sending email, changing calendar events, sharing or deleting Drive files, and editing documents, require immediate User confirmation. Public advocacy for the Integrity Protocol must be accurate, cited, approval-gated, and free of private telemetry, Protected Health Information (PHI), impersonation, and unsupported claims.
 
-Related pages: [Behavioral Commitment Chain](bcc.md), [Persistent Memory](agent-memory.md), [Decentralized Identifier](did.md), and [Observability and Protected Health Information Safety](observability-vtl.md).
+Related pages: [Behavioral Commitment Chain](bcc.md), [Persistent Memory](persistent-memory-primitive.md), [Decentralized Identifier](did.md), and [Observability and Protected Health Information Safety](observability-vtl.md).

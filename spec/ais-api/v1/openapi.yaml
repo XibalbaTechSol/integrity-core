@@ -63,6 +63,8 @@ paths:
           description: DID bound to another key or handle, or handle taken
         '429':
           description: Global registration rate limit exceeded
+        '503':
+          description: A handle was requested and on-chain XNS could not be checked
   /v1/agent/{id}:
     get:
       tags:
@@ -257,6 +259,80 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AgentHandleDto'
+  /v1/agent/{id}/onchain/attestation:
+    post:
+      tags:
+      - agents
+      summary: |-
+        Oracle attestation for `AgentRegistry.register` (proof kind 1). Requires an existing
+        off-chain registration whose Ed25519 key is the one that signed the digest; the Oracle
+        computes the digest itself and returns its attester signature over that same digest.
+      operationId: onchain_attestation
+      parameters:
+      - name: id
+        in: path
+        description: Agent DID (did:integrity:<64 hex>)
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OnchainAttestationRequest'
+        required: true
+      responses:
+        '200':
+          description: Attestation issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnchainAttestationResponse'
+        '400':
+          description: Malformed DID, address, domain id, signature, or deadline out of range
+        '401':
+          description: Signature is not by the DID's registered key over these fields
+        '404':
+          description: No off-chain registration for this DID
+        '409':
+          description: The off-chain row holds no Ed25519 key, or a key that does not match the DID
+        '429':
+          description: Per-DID rate limit exceeded
+        '503':
+          description: This Oracle has no attester key or no AgentRegistry deployment
+  /v1/agent/{id}/onchain/sync:
+    post:
+      tags:
+      - agents
+      summary: |-
+        Reads the agent's record from `AgentRegistry` and upserts `agent_onchain_records`. The
+        chain is the only source: the request body is never read, so a forged actor or guardian
+        in it has no effect. A fingerprint with no on-chain record writes nothing (404).
+      operationId: onchain_sync
+      parameters:
+      - name: id
+        in: path
+        description: Agent DID (did:integrity:<64 hex>)
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Record synced (idempotent)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OnchainRecordDto'
+        '400':
+          description: Malformed DID
+        '404':
+          description: The fingerprint is not registered on-chain; nothing written
+        '429':
+          description: Per-DID rate limit exceeded
+        '502':
+          description: AgentRegistry could not be read
+        '503':
+          description: This Oracle has no AgentRegistry deployment
   /v1/agent/{id}/otel/traces:
     get:
       tags:
@@ -810,9 +886,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/XnsHandleDto'
         '400':
-          description: Malformed handle
+          description: Malformed handle, DID, key or signature encoding
+        '401':
+          description: Missing claim proof, DID does not match key, bad signature, or timestamp outside the window
         '409':
-          description: Handle taken, or this agent already holds a different one
+          description: Handle taken (in the Oracle directory or on-chain XNS), or this agent already holds a different one
+        '503':
+          description: On-chain XNS could not be checked; the claim fails closed
   /v1/xns/handle/{handle}:
     get:
       tags:
@@ -992,6 +1072,7 @@ components:
       - has_eth_address
       - oracle_registered
       - primitives_source
+      - settlement_eligible
       properties:
         created_at:
           type: string
@@ -1018,6 +1099,14 @@ components:
         last_nonce:
           type: integer
           format: int64
+        onchain:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/OnchainRecordDto'
+            description: |-
+              Registration v3: this agent's `AgentRegistry` record as last synced by
+              `POST /v1/agent/{id}/onchain/sync`, on this Oracle's chain only. `null` until synced.
+              Read from the cache only: a GET never triggers a chain read for it.
         oracle_registered:
           type: boolean
           description: |-
@@ -1042,6 +1131,9 @@ components:
           description: |-
             True when this response's `primitives` came from a live chain read performed just
             now (cache miss / no local `agents` row), rather than the Postgres cache.
+        settlement_eligible:
+          type: boolean
+          description: True when the synced on-chain record is active and has a bound actor.
         verification_tier:
           type: integer
           format: int32
@@ -1750,10 +1842,38 @@ components:
         agent_id:
           type: string
           description: |-
-            The agent claiming this handle. Need not exist in `agents` -- see migration
+            The agent claiming this handle: a `did:integrity:<fingerprint>` whose key
+            signs the claim proof below. Need not exist in `agents` -- see migration
             0022's header note: an agent may hold a handle without ever registering on-chain.
+        ed25519_pubkey_hex:
+          type:
+          - string
+          - 'null'
+          description: |-
+            Legacy Ed25519 public key (32 bytes hex) the `agent_id` DID commits to.
+            Optional when `pubkey_multibase` is supplied; one of the two is required.
         handle:
           type: string
+        pubkey_multibase:
+          type:
+          - string
+          - 'null'
+          description: |-
+            Self-describing multibase public key for modular suites (see
+            `OffchainRegisterRequest::pubkey_multibase`).
+        signature:
+          type:
+          - string
+          - 'null'
+          description: |-
+            Hex signature over the RFC 8785 canonical JSON claim statement
+            (`integrity.xns.claim.v1`, binding agent_id, handle, pubkey, timestamp).
+        timestamp:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Unix seconds the claim proof was signed; accepted within +/-300 s of server time.
     ClosedLoopRewardDto:
       type: object
       required:
@@ -2011,27 +2131,31 @@ components:
       description: Body of `POST /v1/agent/register/offchain`.
       required:
       - did
-      - ed25519_pubkey_hex
       - timestamp
       - signature
       properties:
         did:
           type: string
-          description: '`did:integrity:` + `sha256(raw 32-byte Ed25519 pubkey)` as 64 lowercase hex.'
+          description: '`did:integrity:` + 64 lowercase hex SHA-256 fingerprint.'
         did_document: {}
         ed25519_pubkey_hex:
           type: string
-          description: The agent's Ed25519 public key, 32 bytes of hex (`0x` prefix and case tolerated).
+          description: Legacy v1 Ed25519 public key (32 bytes hex). Optional when `pubkey_multibase` is supplied.
         handle:
           type:
           - string
           - 'null'
           description: Optional XNS handle to claim in the same transaction.
+        pubkey_multibase:
+          type:
+          - string
+          - 'null'
+          description: |-
+            Self-describing multibase public key (`z` + base58btc(multicodec || raw_pk)) for modular
+            post-quantum / hybrid suites (`ml-dsa-65`, `hybrid-ed25519-ml-dsa-65`, etc., SPEC §3.8).
         signature:
           type: string
-          description: |-
-            Hex Ed25519 signature over the RFC 8785 canonical JSON of
-            `{did, domain: "integrity.agent.register.offchain.v1", ed25519_pubkey_hex, timestamp}`.
+          description: Hex signature over the RFC 8785 canonical JSON registration statement.
         timestamp:
           type: integer
           format: int64
@@ -2055,6 +2179,169 @@ components:
         verification_tier:
           type: integer
           format: int32
+    OnchainAttestationRequest:
+      type: object
+      description: |-
+        Body of `POST /v1/agent/{id}/onchain/attestation`: the typed `RegisterAgent` fields (minus
+        `pubkey`, which is the key this Oracle already holds for the DID) and the agent's Ed25519
+        signature over the EIP-712 digest of exactly these fields.
+      required:
+      - guardian
+      - deadline
+      - signature
+      properties:
+        actor:
+          type:
+          - string
+          - 'null'
+          description: Optional `SovereignAgent` to bind as actor. Omitted or zero = existence-only record.
+        deadline:
+          type: integer
+          format: int64
+          description: Unix seconds; must be in the future and at most 24 h ahead.
+          minimum: 0
+        domain_id:
+          type:
+          - string
+          - 'null'
+          description: '`bytes32` domain id, required by the contract when `actor` is set. Omitted = zero.'
+        guardian:
+          type: string
+          description: The address that will control the record (and submits `register`).
+        signature:
+          type: string
+          description: Hex Ed25519 signature (64 bytes) over the raw 32-byte EIP-712 `RegisterAgent` digest.
+        uri:
+          type: string
+          description: Optional metadata URI; the digest commits to `keccak256(bytes(uri))`.
+    OnchainAttestationResponse:
+      type: object
+      required:
+      - agent_id
+      - digest
+      - attestation
+      - attester
+      - proof_kind
+      - chain_id
+      - agent_registry
+      - pubkey
+      - guardian
+      - actor
+      - domain_id
+      - uri
+      - deadline
+      properties:
+        actor:
+          type: string
+        agent_id:
+          type: string
+        agent_registry:
+          type: string
+        attestation:
+          type: string
+          description: '65-byte `r || s || v` ECDSA signature over `digest`: the `proof` argument of `register`.'
+        attester:
+          type: string
+        chain_id:
+          type: integer
+          format: int64
+          minimum: 0
+        deadline:
+          type: integer
+          format: int64
+          minimum: 0
+        digest:
+          type: string
+          description: The EIP-712 digest the Oracle computed and signed (equals `AgentRegistry.registerDigest`).
+        domain_id:
+          type: string
+        guardian:
+          type: string
+        proof_kind:
+          type: integer
+          format: int32
+          description: 'Always 1 (oracle attestation): the `proofKind` argument of `register`.'
+          minimum: 0
+        pubkey:
+          type: string
+          description: 'The `pubkey` argument of `register`: the Ed25519 key registered off-chain.'
+        uri:
+          type: string
+    OnchainHandleStatus:
+      type: string
+      description: |-
+        A handle's state in the on-chain XibalbaNameService, as the availability check and the
+        claim gate see it. The Oracle directory (`xns_handles`) and on-chain XNS are separate
+        namespaces; a handle is only offered when BOTH are verified free.
+      enum:
+      - free
+      - taken
+      - not_deployed
+      - unverified
+    OnchainRecordDto:
+      type: object
+      description: An agent's `AgentRegistry` record as last synced (`agent_onchain_records`).
+      required:
+      - agent_id
+      - chain_id
+      - agent_registry
+      - pubkey
+      - guardian
+      - domain_id
+      - uri
+      - registered_at
+      - proof_kind
+      - active
+      - settlement_eligible
+      - synced_block
+      - synced_at
+      properties:
+        active:
+          type: boolean
+        actor:
+          type:
+          - string
+          - 'null'
+          description: The bound `SovereignAgent`, or `null` for an existence-only record.
+        agent_id:
+          type: string
+        agent_registry:
+          type: string
+        chain_id:
+          type: integer
+          format: int64
+        domain_id:
+          type: string
+        guardian:
+          type: string
+        proof_kind:
+          type: integer
+          format: int32
+          description: 1 = oracle attestation, 2 = ed25519.
+        pubkey:
+          type: string
+        registered_at:
+          type: integer
+          format: int64
+          description: Unix seconds.
+        retired_at:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Unix seconds; `null` while active.
+        settlement_eligible:
+          type: boolean
+          description: An active record with a bound actor.
+        synced_at:
+          type: string
+          format: date-time
+        synced_block:
+          type: integer
+          format: int64
+          description: The block the record was read at.
+        uri:
+          type: string
     OtelVolumeBucket:
       type: object
       required:
@@ -2590,12 +2877,26 @@ components:
       required:
       - handle
       - available
+      - valid
       - suggestions
       properties:
         available:
           type: boolean
+          description: |-
+            True only when the handle is well-formed AND free in the Oracle directory AND free
+            on-chain (or XNS is not deployed). `onchain: unverified` always yields false.
+        directory_available:
+          type:
+          - boolean
+          - 'null'
+          description: Free in the Oracle-local `xns_handles` directory. Null when the handle is malformed.
         handle:
           type: string
+        onchain:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/OnchainHandleStatus'
+            description: On-chain XNS status. Null when the handle is malformed (nothing was checked).
         suggestions:
           type: array
           items:
@@ -2604,6 +2905,11 @@ components:
             Populated only when `available` is false: a handful of close, currently-free
             variations on the requested handle, so a search UI can offer them immediately
             instead of making the user guess-and-check one at a time.
+        valid:
+          type: boolean
+          description: |-
+            Whether the handle passes the grammar (3-32 chars, lowercase letter first, then
+            lowercase letters, digits, `.`, `-`, `_`).
     XnsHandleDto:
       type: object
       required:

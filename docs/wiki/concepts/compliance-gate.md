@@ -1,7 +1,7 @@
 ---
 title: ComplianceGate & Healthcare Vertical Integration
 created: 2026-07-07
-updated: 2026-11-07
+updated: 2026-12-13
 type: concept
 tags: [compliance, healthcare, policy-packs, layer-2]
 confidence: high
@@ -17,7 +17,7 @@ source_files:
 
 # ComplianceGate & Healthcare Vertical Integration
 
-While the Integrity Protocol core is strictly domain-agnostic, **Integrity Health** serves as the canonical production reference vertical, demonstrating how highly regulated enterprise compliance frameworks (such as HIPAA Title II Security and Privacy Rules) are implemented on top of the protocol using [Policy Packs](../entities/policy-packs.md).
+While the Integrity Protocol core is strictly domain-agnostic, **Integrity Health** serves as the reference pilot vertical (testnet; not a HIPAA product by itself), demonstrating how highly regulated enterprise compliance frameworks (such as HIPAA Title II Security and Privacy Rules) are implemented on top of the protocol using [Policy Packs](../entities/policy-packs.md).
 
 `ComplianceGate.sol` is the per-agent smart contract primitive (an EIP-1167 clone) connecting an agent's on-chain identity to the healthcare compliance vertical.
 
@@ -97,4 +97,4 @@ When an agent tool call attempts to access Protected Health Information (PHI):
 ## Integration with Xibalba Shield & Cortex
 
 - **Xibalba Shield:** Enforces local boundary gating on clinical workstations, ensuring that agents running locally cannot exfiltrate unredacted clinical data. Deployed at [`https://xibalba-shield.onrender.com`](https://xibalba-shield.onrender.com).
-- **Super-Cortex:** Ingests structured clinical ontologies (FHIR, MIMIC-IV) and maintains HIPAA-compliant temporal DAG memory traces. Deployed at [`https://cortex-managed-pilot.onrender.com`](https://cortex-managed-pilot.onrender.com).
+- **Super-Cortex:** Ingests structured clinical ontologies (FHIR, MIMIC-IV) and maintains temporal graph memory traces with PHI redaction controls (HIPAA-oriented design; not a HIPAA compliance certification). Deployed at [`https://cortex-managed-pilot.onrender.com`](https://cortex-managed-pilot.onrender.com).

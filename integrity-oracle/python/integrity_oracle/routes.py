@@ -43,6 +43,19 @@ def build_router(state: AppState) -> FastAPI:
     # Register central AppError exception handler
     app.add_exception_handler(AppError, app_error_handler)
 
+    # Error-body parity with the canonical Rust oracle: every error is
+    # {"error": "<message>"}. Handlers raising HTTPException(detail={"error": ...})
+    # would otherwise surface as {"detail": {"error": ...}}.
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+
+    async def http_exception_handler(_request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        detail = exc.detail
+        if isinstance(detail, dict) and "error" in detail:
+            return JSONResponse(status_code=exc.status_code, content={"error": detail["error"]})
+        return JSONResponse(status_code=exc.status_code, content={"error": str(detail)})
+
+    app.add_exception_handler(StarletteHTTPException, http_exception_handler)
+
     # CORS middleware
     app.add_middleware(
         CORSMiddleware,

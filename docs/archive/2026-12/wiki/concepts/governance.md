@@ -1,20 +1,23 @@
 ---
-title: On-Chain Governance
+title: On-Chain Governance [ARCHIVED — removed from integrity-core]
 acronyms: [ITK]
 created: 2026-07-25
-updated: 2026-09-15
+updated: 2026-12-13
 type: concept
 tags: [tokenomics, layer-2]
-confidence: high
+confidence: low
 source_files:
-  - contracts/src/oracle/IntegrityGovernance.sol
-  - contracts/test/IntegrityGovernance.t.sol
+  - docs/ecosystem/INTEGRITY_ECOSYSTEM_PLAN.md
   - contracts/script/Deploy.s.sol
   - integrity-oracle/backend/src/chain.rs
   - integrity-oracle/backend/src/handlers.rs
 ---
 
-`IntegrityGovernance` (`contracts/src/oracle/IntegrityGovernance.sol`) is the
+> **[ARCHIVED 2026-12-13]** Archived from `docs/wiki/`; on-chain governance is not part of integrity-core today. Historical design record only.
+
+> **[ARCHIVED]** On-chain governance was removed from integrity-core; no Governor/timelock contract exists in `contracts/src` today. This page is historical design record only.
+
+`IntegrityGovernance` (formerly `contracts/src/oracle/IntegrityGovernance.sol`, no longer in tree) was the
 protocol's token-weighted, timelocked governance over on-chain parameters. It
 implements the exact lifecycle the dashboard's `GovernancePanel` had long
 documented as roadmap: **propose → vote → queue → execute**, with voter funds
@@ -34,7 +37,7 @@ reclaimable once a proposal is terminal.
 Vote weight is **locked ITK**, not checkpoint-counted balance. This is the
 correct model for this token, for two concrete reasons:
 
-- `$ITK` ([IntegrityToken](../entities/contracts.md)) is a plain ERC20 with no
+- `$ITK` ([IntegrityToken](../../../../wiki/entities/contracts.md)) is a plain ERC20 with no
   `ERC20Votes`/`getPastVotes` surface — there are no historical checkpoints to
   weight a vote against.
 - It deliberately removed fee-on-transfer, so `transferFrom(voter, contract,
@@ -76,7 +79,7 @@ arbitrary calls. Here it is hand-rolled but bound tightly:
 ## Read surface (designed for the oracle)
 
 `proposalCount()` + `getProposal(id)` + `state(id)` view getters let the
-[oracle](../entities/integrity-oracle.md) enumerate with a simple 1-based index
+[oracle](../../../../wiki/entities/integrity-oracle.md) enumerate with a simple 1-based index
 loop (`ChainClient::read_proposals`) — deliberately not log-scanning. Exposed as
 `GET /v1/governance/proposals`; the dashboard's `GovernancePanel`/`GuardianPilot`
 render live proposals + FOR/AGAINST tallies from it.
@@ -99,6 +102,6 @@ execute — all wallet-signed txs) is deliberately not in the UI yet (done via C
 noted inline in `GovernancePanel` and in `PRODUCTION_GAPS.md` — an explicit deferral,
 not a silent gap.
 
-Related: [contracts](../entities/contracts.md),
-[integrity-oracle](../entities/integrity-oracle.md),
-[Interface Contract](../../INTERFACE_CONTRACT.md).
+Related: [contracts](../../../../wiki/entities/contracts.md),
+[integrity-oracle](../../../../wiki/entities/integrity-oracle.md),
+[Interface Contract](../../../../INTERFACE_CONTRACT.md).

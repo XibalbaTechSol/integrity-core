@@ -190,7 +190,31 @@ def build_bcc_commitment(
     """
     timestamp_ms = timestamp_ms if timestamp_ms is not None else int(time.time() * 1000)
     intended_state_hash = hash_intent_payload(intent_payload)
-    rationale = intent_rationale or agent_thought
+
+    # Resolve the AOS context BEFORE signing. `intent_rationale` is the
+    # canonical signed field (bcc_middleware/app/canonical.py) and the one
+    # policy prefers; `agent_thought` is only a legacy alias for it. A thought
+    # that exists only in the active AOS span context must therefore land in
+    # `intent_rationale` before the signature is computed -- applying it after
+    # signing, to the alias alone, left the signed field null while the
+    # middleware schema normalized the alias into it, so verification ran over
+    # bytes the signer never signed. Explicit arguments win over the ambient
+    # context; telemetry stays best-effort and never blocks signing.
+    try:
+        from .telemetry.aos_span import get_current_aos_context
+
+        aos_ctx = get_current_aos_context()
+    except Exception:
+        aos_ctx = {}
+
+    rationale = (
+        intent_rationale
+        or agent_thought
+        or aos_ctx.get("intent_rationale")
+        or aos_ctx.get("agent_thought")
+    )
+    resolved_trace_id = trace_id or aos_ctx.get("trace_id")
+    resolved_span_id = span_id or aos_ctx.get("span_id")
 
     # The object that gets signed is the commitment MINUS the signature
     # field itself (you can't sign your own signature). Both sender and
@@ -225,18 +249,15 @@ def build_bcc_commitment(
     commitment = dict(unsigned)
     commitment["signature"] = "0x" + signature_bytes.hex()
 
-    # --- AOS Observability fields (post-signing, not part of the signed payload) ---
-    # These are carried as metadata for bcc_middleware's OPA AOS gate and audit trail.
-    # Auto-inject from the active OTel span if the caller didn't supply them.
-    try:
-        from .telemetry.aos_span import get_current_aos_context
-        aos_ctx = get_current_aos_context()
-    except Exception:
-        aos_ctx = {}
-
-    commitment["trace_id"] = trace_id or aos_ctx.get("trace_id")
-    commitment["span_id"] = span_id or aos_ctx.get("span_id")
-    commitment["agent_thought"] = rationale or aos_ctx.get("agent_thought") or aos_ctx.get("intent_rationale")
+    # --- AOS observability metadata (post-signing, not part of the signed payload) ---
+    # trace_id/span_id are carried for bcc_middleware's OPA AOS gate and audit
+    # trail under their canonical names, resolved above (explicit argument
+    # first, then the active AOS span context). `agent_thought` is retained
+    # only as an equal-valued backward-compat alias of the signed
+    # `intent_rationale` -- never a second, divergent copy of the thought.
+    commitment["trace_id"] = resolved_trace_id
+    commitment["span_id"] = resolved_span_id
+    commitment["agent_thought"] = rationale
     commitment["token_count"] = token_count
     return commitment
 

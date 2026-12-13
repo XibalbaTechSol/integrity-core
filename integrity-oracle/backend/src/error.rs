@@ -39,6 +39,18 @@ pub enum AppError {
     /// (wrong key for the DID, bad signature, or clock skew) so the client can fix it.
     #[error("registration proof rejected: {0}")]
     ProofRejected(String),
+    /// An XNS claim proof was missing or refused (no proof, wrong key for the DID,
+    /// bad signature, or clock skew). Same 401 class as `ProofRejected`.
+    #[error("xns claim proof rejected: {0}")]
+    ClaimProofRejected(String),
+    /// No identity v2 subject with that identifier (mirrors the Python oracle's
+    /// `SubjectNotFoundError`; both implementations must answer identically).
+    #[error("subject not found: {0}")]
+    SubjectNotFound(String),
+    /// A subject challenge nonce was unknown, already consumed, expired, or issued
+    /// for another audience (mirrors Python's `SubjectNonceReplayError`).
+    #[error("subject nonce rejected: {0}")]
+    SubjectNonceReplay(String),
     #[error("nonce {submitted} is not greater than last seen nonce {last_seen} for agent {agent_id} (possible replay)")]
     NonceReplay {
         agent_id: String,
@@ -99,6 +111,9 @@ impl IntoResponse for AppError {
             AppError::BadRequest(_) => (StatusCode::BAD_REQUEST, self.to_string()),
             AppError::Unauthorized => (StatusCode::UNAUTHORIZED, self.to_string()),
             AppError::ProofRejected(_) => (StatusCode::UNAUTHORIZED, self.to_string()),
+            AppError::ClaimProofRejected(_) => (StatusCode::UNAUTHORIZED, self.to_string()),
+            AppError::SubjectNotFound(_) => (StatusCode::NOT_FOUND, self.to_string()),
+            AppError::SubjectNonceReplay(_) => (StatusCode::CONFLICT, self.to_string()),
             AppError::NonceReplay { .. } => (StatusCode::CONFLICT, self.to_string()),
             AppError::DuplicateTelemetry(_) => (StatusCode::CONFLICT, self.to_string()),
             AppError::WitnessEquivocation { .. } => (StatusCode::CONFLICT, self.to_string()),

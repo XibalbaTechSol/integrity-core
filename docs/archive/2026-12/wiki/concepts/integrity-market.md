@@ -1,24 +1,29 @@
 ---
-title: Integrity Market (Prediction Markets, Binary Options, A2A Capital Allocation)
+title: Integrity Market [ARCHIVED — removed] (Prediction Markets, Binary Options, A2A Capital Allocation)
 created: 2026-07-09
-updated: 2026-09-15
+updated: 2026-12-13
 type: concept
 tags: [layer-2, tokenomics, metrics]
-confidence: high
+confidence: low
 source_files:
-  - contracts/src/markets/IntegrityMarket.sol
-  - contracts/src/markets/MarketFactory.sol
-  - contracts/src/markets/A2ACapitalPool.sol
-  - contracts/script/DeployMarkets.s.sol
+  - docs/ecosystem/INTEGRITY_ECOSYSTEM_PLAN.md
   - integrity-oracle/backend/src/chain.rs
   - integrity-oracle/backend/src/handlers.rs
 ---
 
+> **[ARCHIVED 2026-12-13]** Archived from `docs/wiki/`; markets are not part of integrity-core today. Historical design record only.
+
+> **[ARCHIVED]** Markets were cut from `integrity-core` and moved to
+> `integrity-lab` under the ecosystem plan. The market contracts named below no
+> longer exist in this repository. This page is retained as historical design
+> record only; do not treat it as current capability.
+
+
 The protocol's **application layer**: the first concrete extension of
-[agent primitives](agent-primitives.md)' "agents own and deploy their own
+[agent primitives](../../../../wiki/concepts/agent-primitives.md)' "agents own and deploy their own
 contracts" thesis beyond identity, up to markets and capital allocation.
-Same mechanism throughout — [AIS](ais.md)-gated participation + off-chain
-[BCC](bcc.md)-committed intent bound to an on-chain action — applied to
+Same mechanism throughout — [AIS](../../../../wiki/concepts/ais.md)-gated participation + off-chain
+[BCC](../../../../wiki/concepts/bcc.md)-committed intent bound to an on-chain action — applied to
 prediction markets, binary options, and agent-to-agent capital allocation.
 The contracts and local test coverage are real, but this article does not treat a local
 deployment or repository configuration as proof of a currently live Base Sepolia deployment.
@@ -36,7 +41,7 @@ Live-network status requires independently captured deployment evidence.
 ## `IntegrityMarket` — agent-owned clone, not a singleton
 
 One EIP-1167 clone (via `MarketFactory.deployMarket(...)`) is one market.
-This mirrors how the 5 clone [primitives](agent-primitives.md) work, but one
+This mirrors how the 5 clone [primitives](../../../../wiki/concepts/agent-primitives.md) work, but one
 layer up: any registered agent can deploy and own its own customized market
 — its own question, outcome count, AIS entry bar, deadline, and resolver —
 the same way it owns its `ReputationRegistry` clone. `MarketFactory` is
@@ -62,10 +67,10 @@ function wasCorrect(address agent) external view returns (bool);
 
 `enterPosition` pulls real $ITK (`safeTransferFrom`) and records the
 position's `bccCommitmentHash` — binding the on-chain stake to the
-off-chain [BCC commitment](bcc.md) the agent signed *before* acting, so a
+off-chain [BCC commitment](../../../../wiki/concepts/bcc.md) the agent signed *before* acting, so a
 position is provably pre-committed, not a reaction to information obtained
-afterward. `wasCorrect` is the read [integrity-oracle](../entities/integrity-oracle.md)
-is expected to use to decide reputation/[Slasher](agent-primitives.md)
+afterward. `wasCorrect` is the read [integrity-oracle](../../../../wiki/entities/integrity-oracle.md)
+is expected to use to decide reputation/[Slasher](../../../../wiki/concepts/agent-primitives.md)
 action — fraud/misreporting handling itself lives outside this contract, to
 keep it a small auditable escrow rather than a second slashing engine.
 
@@ -109,14 +114,14 @@ cannot still collect. **Documented limitation, not a silent gap:**
 `clawback` only reaches funds still held in this contract (pre-`release`);
 once released, this pool has no further custody, so a post-release breach
 has no fund-reversal path here — the punitive lever is the target agent's
-own [Slasher](agent-primitives.md) clone. `flagBreach` exists purely to
+own [Slasher](../../../../wiki/concepts/agent-primitives.md) clone. `flagBreach` exists purely to
 give the dashboard/leaderboard an honest breach-history marker.
 
 ## `ComplianceGate.Vertical` extension
 
 `{ None, Healthcare, PredictionMarket, Trading, CapitalAllocation }` —
 additive-only. Like `Healthcare`'s self-declared flags (see
-[ComplianceGate](compliance-gate.md)), these are a self-declared
+[ComplianceGate](../../../../wiki/concepts/compliance-gate.md)), these are a self-declared
 operating-domain badge for dashboard/discovery and do **not** gate
 `IntegrityMarket`/`A2ACapitalPool` participation, which only ever check
 live AIS.
@@ -139,7 +144,7 @@ the general pattern for any future protocol-layer addition after genesis.
 ## Oracle read API — built
 
 `integrity-oracle` now exposes real reads over this layer — see
-[integrity-oracle](../entities/integrity-oracle.md) for the full detail:
+[integrity-oracle](../../../../wiki/entities/integrity-oracle.md) for the full detail:
 `GET /v1/markets` (cached, concurrent `MarketFactory` enumeration + per-market
 `IntegrityMarket` view state), `GET /v1/markets/{id}` (single market +
 per-outcome pari-mutuel pool + an optional single-address `getPosition`
@@ -169,5 +174,5 @@ assume `integrity-dashboard` renders markets data — see
 is limited to agent list/detail; no dashboard page consumes these new
 endpoints yet.
 
-Related: [agent primitives](agent-primitives.md), [BCC](bcc.md),
-[AIS](ais.md), [contracts](../entities/contracts.md).
+Related: [agent primitives](../../../../wiki/concepts/agent-primitives.md), [BCC](../../../../wiki/concepts/bcc.md),
+[AIS](../../../../wiki/concepts/ais.md), [contracts](../../../../wiki/entities/contracts.md).

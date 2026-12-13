@@ -2,7 +2,7 @@
 title: Ecosystem Dependencies & Four-Repository Topology
 acronyms: [AIS, BCC, DID, EDR, MCP]
 created: 2026-08-06
-updated: 2026-11-07
+updated: 2026-12-13
 type: architecture
 tags: [infrastructure, topology, architecture]
 confidence: high
@@ -31,11 +31,11 @@ This page is the canonical cross-repository dependency and authority map for the
 
 The machine economy requires that autonomous AI agents operate under deterministic physical constraints, rigorous geometric navigation, and cryptographic response governance:
 
-| Repository | Role | Paradigm & Function | Production Deployment |
+| Repository | Role | Paradigm & Function | Pilot Deployment |
 |---|---|---|---|
 | **`integrity-core`** | **🦴 The Physics Engine & AI Agent Control Layer** | Implements the Autonomous Integrity Score (AIS) as the deterministic reinforcement learning reward function ($R_{\text{total}} = R_{\text{task}} + \lambda \cdot \text{AIS}$). Governs on-chain DIDs, [Policy Packs](../entities/policy-packs.md), Behavioral Commitment Chains ([BCC](../concepts/bcc.md)), Merkle state anchoring, and the [Integrity Oracle](../entities/integrity-oracle.md). | Oracle: [`https://integrity-oracle.onrender.com`](https://integrity-oracle.onrender.com) |
 | **`super-cortex`** | **🧠 The Navigational Engine** | Neuro-symbolic knowledge graph and active inference engine. Replaces probabilistic next-token generation with geometric graph traversal (R-GCN + TKGE/TransE), dynamic logit masking, temporal event reification, and domain connectors (Biomedical/MIMIC-IV, FHIR live-feeds, ChEMBL, CMS cost friction). | Managed Pilot: [`https://cortex-managed-pilot.onrender.com`](https://cortex-managed-pilot.onrender.com) |
-| **`xibalba-shield`** | **🛡️ Cryptographic Topology & Response Governance** | Enforces topological boundary gating, zero-probability unauthorized state spaces, and vendor-neutral response governance across enterprise EDRs (CrowdStrike, Microsoft Defender) and AI agents (MCP, SOAR). *"The EDR detects and acts; Shield proves who authorized it."* Produces signed action receipts and tamper-evident audit ledgers. | Cloud Console: [`https://xibalba-shield.onrender.com`](https://xibalba-shield.onrender.com) |
+| **`xibalba-shield`** | **🛡️ Cryptographic Topology & Response Governance** | Enforces deny-by-default boundary gating and vendor-neutral response governance across enterprise EDRs (CrowdStrike, Microsoft Defender) and AI agents (MCP, SOAR). *"The EDR detects and acts; Shield proves who authorized it."* Produces signed action receipts and tamper-evident audit ledgers. | Cloud Console: [`https://xibalba-shield.onrender.com`](https://xibalba-shield.onrender.com) |
 | **`integrity-console`** | **👁️ The Universal Verifiable Operator Window** | Unified presentation and account layer (housing `integrity-dashboard` and `integrity-userapi`). Visualizes agent graph navigation trajectories, multi-agent DID credentials, AIS score distributions, real-time response approval queues, and cryptographic Merkle verification proofs. | Operator Window: [`https://integrity-console-test.onrender.com`](https://integrity-console-test.onrender.com) |
 
 ---
@@ -101,7 +101,7 @@ flowchart LR
 
 ## Production Cloud Deployments (Render & Supabase)
 
-All four ecosystem components have dedicated production deployments on Render backed by Supabase infrastructure:
+Hosted surfaces are pilot/testnet deployments on Render backed by Supabase; they are not production deployments (see STATUS.md readiness boundary):
 
 - **Xibalba Shield:**
   - Production URL: [`https://xibalba-shield.onrender.com`](https://xibalba-shield.onrender.com)

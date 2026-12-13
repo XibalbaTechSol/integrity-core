@@ -251,3 +251,32 @@ def test_challenge_rejects_an_overlong_ttl(client_and_store):
     client, _ = client_and_store
     res = client.post("/v1/subject/challenge", json={"audience": REGISTER_AUDIENCE, "ttl_secs": 5000})
     assert res.status_code == 400
+
+
+def test_rotation_with_unknown_nonce_does_not_mutate_the_document(client_and_store):
+    """A bad-nonce rotation must be refused *before* persisting (parity with Rust).
+
+    Regression: rotate previously replaced the document first and consumed the
+    nonce after, so an unknown nonce returned 409 with the rotation already
+    applied — replay protection that reported failure while succeeding.
+    """
+    client, _ = client_and_store
+    doc, subject_key = IdentityDocument.create()
+    assert client.post(
+        "/v1/subject/register", json={"envelope": _envelope(doc, subject_key, _challenge(client))}
+    ).status_code == 201
+
+    update = doc.build_update(
+        subject_keypair=subject_key,
+        subject_kid="subject-1",
+        nonce="not-a-real-nonce",
+        add=[new_key(KeyRole.AUTHORIZE, kid="auth-1")[0]],
+        audience=DEFAULT_AUDIENCE,
+    )
+    res = client.post(f"/v1/subject/{doc.subject}/rotate", json={"envelope": update})
+    assert res.status_code == 409
+
+    resolved = client.get(f"/v1/subject/{doc.subject}")
+    assert resolved.status_code == 200
+    assert resolved.json()["version"] == 1
+    assert {key["kid"] for key in resolved.json()["document"]["keys"]} == {"subject-1"}

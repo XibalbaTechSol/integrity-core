@@ -1,7 +1,7 @@
 ---
 title: integrity-dashboard (Integrity Console)
 created: 2026-07-07
-updated: 2026-11-07
+updated: 2026-12-13
 type: entity
 tags: [infrastructure, console, presentation, render]
 confidence: high
@@ -11,12 +11,16 @@ source_files:
   - README.md
 ---
 
-The web presentation and operator console for the Integrity Protocol ecosystem (React 18, Vite, TypeScript, TailwindCSS). It visualizes agent identity credentials, real-time [AIS](../concepts/ais.md) score distributions, [Super-Cortex](https://cortex-managed-pilot.onrender.com) graph navigation trajectories, and [Xibalba Shield](https://xibalba-shield.onrender.com) response governance queues.
+> **[ARCHIVED 2026-12-13]** Archived from `docs/wiki/`; this component lives in the separate `integrity-console` repository, not in integrity-core. Historical/boundary record only.
+
+The web presentation and operator console for the Integrity Protocol ecosystem (React 18, Vite, TypeScript, TailwindCSS). It visualizes agent identity credentials, real-time [AIS](../../../../wiki/concepts/ais.md) score distributions, [Super-Cortex](https://cortex-managed-pilot.onrender.com) graph navigation trajectories, and [Xibalba Shield](https://xibalba-shield.onrender.com) response governance queues.
 
 **Repository Decoupling Notice (2026):**
 `integrity-dashboard` has been extracted from `integrity-core` into the dedicated [`integrity-console`](https://github.com/XibalbaTechSol/integrity-console) repository to serve as the unified Universal Verifiable Operator Window.
 
-Hosted in production on Render at [`https://integrity-console-test.onrender.com`](https://integrity-console-test.onrender.com).
+Hosted as a pilot/testnet deployment on Render at [`https://integrity-console-test.onrender.com`](https://integrity-console-test.onrender.com).
+
+> **[EXTRACTED]** This component no longer exists in integrity-core (no frontend/userapi code in tree; compose retains only an incomplete dashboard stub). It lives in the separate `integrity-console` repository. This page is retained as historical/boundary record; verify current behavior there.
 
 ## Table of contents
 
@@ -287,8 +291,8 @@ principal with two exact agent DIDs already assigned through `/me/agents`. The
 test is deliberately skipped when those variables are absent and must not be
 reported as browser-verified in that state. Strict axe blocking and real
 wallet/contract writes remain separate release gates. See the dated
-[dashboard handoff](../../archive/2026-09/INTEGRITY-DASHBOARD-HANDOFF-2026-09-15.md) and the
-[integration report](../../integrity-dashboard/docs/INTEGRATION-REPORT.md) for
+[dashboard handoff](../../../2026-09/INTEGRITY-DASHBOARD-HANDOFF-2026-09-15.md) and the
+integration report (formerly `integrity-dashboard/docs/INTEGRATION-REPORT.md`, now in `integrity-console`) for
 commands, evidence paths, and limitations.
 
 ## Local e2e stack
@@ -322,7 +326,7 @@ background session-capture means even a fresh store won't reliably stay at
 `0` records, so specs should assert real non-fabricated counts, not a
 literal zero.
 
-Related: [integrity-oracle](integrity-oracle.md),
+Related: [integrity-oracle](../../../../wiki/entities/integrity-oracle.md),
 [integrity-userapi](integrity-userapi.md),
-[AIS API spec](../concepts/ais-api-spec.md) (the field-shape source of
+[AIS API spec](../../../../wiki/concepts/ais-api-spec.md) (the field-shape source of
 truth `oracle.ts` is checked against).

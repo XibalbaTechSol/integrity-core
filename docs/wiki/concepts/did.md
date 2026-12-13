@@ -2,7 +2,7 @@
 title: Decentralized Identifier (DID) & 3-Tier Identity
 acronyms: [DID]
 created: 2026-07-07
-updated: 2026-11-20
+updated: 2026-12-13
 type: concept
 tags: [identity, cryptography, did, control-layer, erc8004, agent0]
 confidence: high
@@ -15,6 +15,8 @@ source_files:
   - integrity-sdk/integrity_sdk/erc8004.py
   - integrity-oracle/backend/src/erc8004.rs
 ---
+
+> **Two identity generations coexist.** Legacy key-DID (`did:integrity:<sha256(pubkey)>`, gasless off-chain registration, tier 1) and v2 subject identity (`integrity init`: four role keys — subject/auth/telemetry/device — in `agent.did.json` v2). v2 subject registration (`/v1/subject/*`) is implemented in both oracles as of 2026-12-13 (Rust canonical). XNS directory claims require a signed proof of possession (`integrity.xns.claim.v1`) verified in both oracles (fixed 2026-12-13).
 
 ## Table of contents
 

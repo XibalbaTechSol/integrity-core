@@ -1,15 +1,22 @@
 ---
-title: integrity-zkp
+title: integrity-zkp [ARCHIVED / PARTIAL]
 created: 2026-07-07
-updated: 2026-11-07
+updated: 2026-12-13
 type: entity
 tags: [cryptography, zkp]
-confidence: high
+confidence: low
 source_files:
+  - docs/ecosystem/INTEGRITY_ECOSYSTEM_PLAN.md
   - contracts/src/oracle/IZkVerifier.sol
   - contracts/src/oracle/RejectAllZkVerifier.sol
   - contracts/src/oracle/VerifierRegistry.sol
 ---
+
+> **[ARCHIVED 2026-12-13]** Archived from `docs/wiki/`; ZKP implementation being revisited, verifier interfaces remain in code (`contracts/src/oracle/IZkVerifier.sol`, `VerifierRegistry.sol`, `RejectAllZkVerifier.sol`), testnet verifier placeholder. There is no `integrity-zkp/` component in this repo today. Current status stub: `docs/wiki/concepts/zkp.md`. Do not implement from this page.
+
+> **[ARCHIVED / PARTIAL]** The Noir circuit was moved to `integrity-lab`; only the
+> on-chain verifier interfaces remain in `integrity-core`, and the deployed testnet
+> verifier is placeholder bytecode. The circuit description below is historical.
 
 ## Table of contents
 
@@ -25,7 +32,7 @@ toolchain, real proofs — not a mock).
 
 **Hash function: Pedersen** (`std::hash::pedersen_hash`), not SHA-256, for
 in-circuit commitments — cheaper in-circuit, and the convention already used
-by comparable circuits. The outer [BCC](../concepts/bcc.md) wire object's
+by comparable circuits. The outer [BCC](../../../../wiki/concepts/bcc.md) wire object's
 `intended_state_hash` stays SHA-256 (a different, unrelated hash used for the
 Ed25519 signature over the wire payload) — **this two-hash split is a
 load-bearing decision every consumer of this circuit must replicate exactly**
@@ -52,14 +59,14 @@ verify` — verified success and a negative-control failure; `bb
 write_solidity_verifier` → 2465-line generated Honk verifier). Full
 transcripts in the package's own `README.md`.
 
-**Flagged for [contracts](contracts.md) to reconcile**: `bb` 5.0.0-nightly's
+**Flagged for [contracts](../../../../wiki/entities/contracts.md) to reconcile**: `bb` 5.0.0-nightly's
 default proving scheme is UltraHonk, not classic UltraPlonk — the generated
 verifier file is still named `UltraPlonkVerifier.sol` to match the path the
-[interface contract](../../INTERFACE_CONTRACT.md) expects, but it has
+[interface contract](../../../../INTERFACE_CONTRACT.md) expects, but it has
 `NUMBER_OF_PUBLIC_INPUTS=14`: six logical public inputs
 (`agent_id_commitment`, `nonce`, `intent_commitment`, `chain_id`,
 `verifying_contract`, and `bcc_leaf`) plus eight Honk accumulator/pairing-point inputs. Callers
 must pass Barretenberg's public-input output through verbatim rather than assume
 that only the six logical inputs reach the verifier.
 
-Related: [ZKP pipeline](../concepts/zkp.md), [BCC](../concepts/bcc.md).
+Related: [ZKP pipeline](../../../../wiki/concepts/zkp.md), [BCC](../../../../wiki/concepts/bcc.md).

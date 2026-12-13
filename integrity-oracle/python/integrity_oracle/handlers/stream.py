@@ -42,6 +42,7 @@ async def event_generator(
 
 
 @router.get("/api/v1/stream")
+@router.get("/v1/stream")
 async def stream_events(
     request: Request,
     state: AppState = Depends(get_state),
@@ -58,6 +59,7 @@ async def stream_events(
 
 
 @router.get("/api/v1/stream/{did}")
+@router.get("/v1/agent/{did}/stream")
 async def stream_agent(
     did: str,
     request: Request,

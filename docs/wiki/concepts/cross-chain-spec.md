@@ -1,12 +1,12 @@
 ---
 title: Cross-Chain Reputation Sync [PLANNED]
 created: 2026-07-09
-updated: 2026-09-15
+updated: 2026-12-13
 type: concept
 tags: [layer-2]
 confidence: low
 source_files:
-  - contracts/src/oracle/CCIPReputationBridge.sol
+  - docs/ecosystem/INTEGRITY_ECOSYSTEM_PLAN.md
   - README.md
 ---
 
@@ -27,15 +27,13 @@ as written.
 
 ## Current state: an honest, documented gap
 
-`contracts/src/oracle/CCIPReputationBridge.sol` exists in the codebase and its
+`contracts/src/oracle/CCIPReputationBridge.sol` was removed with the CCIP cut (moved to `integrity-lab` per the ecosystem plan); it no longer exists in this codebase, and its
 per-agent clone resolution has been reworked: both send and receive resolve
 the agent's `ReputationRegistry` through `XibalbaAgentRegistry`, and an
 unregistered agent fails closed. The bridge remains **explicitly unwired for
 production**: it is not deployed by `Deploy.s.sol`, and each agent must
 opt-in by granting the bridge `BRIDGE_ROLE` on its own clone while operators
-configure trusted peer bridges and a real CCIP lane. The contract and its
-tests are therefore implemented but still `[PLANNED]` as a deployed
-cross-chain capability.
+configure a messaging layer and lanes from scratch. No bridge contract or tests exist in this repo today.
 
 ## What a real design would need to solve
 

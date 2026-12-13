@@ -1,7 +1,7 @@
 ---
 title: integrity-userapi (Console User API)
 created: 2026-07-09
-updated: 2026-11-07
+updated: 2026-12-13
 type: entity
 tags: [infrastructure, identity, console, render]
 confidence: high
@@ -10,10 +10,12 @@ source_files:
   - docs/INTERFACE_CONTRACT.md
 ---
 
+> **[ARCHIVED 2026-12-13]** Archived from `docs/wiki/`; this component lives in the separate `integrity-console` repository, not in integrity-core. Historical/boundary record only.
+
 FastAPI + Postgres service owning **user-facing account data only** —
 accounts, developer API keys, which agent DIDs a human user has claimed as
 theirs, and demo-run request history. It is the strictly non-chain half of
-the backend split (see [Interface Contract](../../INTERFACE_CONTRACT.md)
+the backend split (see [Interface Contract](../../../../INTERFACE_CONTRACT.md)
 §6.10, §13): it never imports `web3`/`alloy`-equivalent tooling and never
 reads a `deployments.*.json` file.
 
@@ -21,6 +23,8 @@ reads a `deployments.*.json` file.
 `integrity-userapi` is now maintained in the dedicated [`integrity-console`](https://github.com/XibalbaTechSol/integrity-console) repository alongside `integrity-dashboard`.
 
 Deployed on Render as part of the Console operator window at [`https://integrity-console-test.onrender.com`](https://integrity-console-test.onrender.com).
+
+> **[EXTRACTED]** This component no longer exists in integrity-core (no frontend/userapi code in tree; compose retains only an incomplete dashboard stub). It lives in the separate `integrity-console` repository. This page is retained as historical/boundary record; verify current behavior there.
 
 ## Table of contents
 
@@ -172,9 +176,9 @@ cross-origin call from `integrity-dashboard` now succeeds
 (`integrity-dashboard/e2e/auth.spec.ts`, against a real `uvicorn` instance
 `integrity-dashboard/e2e/global-setup.ts` now boots on its own ephemeral
 Postgres database, port 8093 for E2E — see
-[Interface Contract](../../INTERFACE_CONTRACT.md) §14).
+[Interface Contract](../../../../INTERFACE_CONTRACT.md) §14).
 
-Related: [integrity-oracle](integrity-oracle.md) (the only service this
-one talks to), [DID](../concepts/did.md), [Interface Contract](../../INTERFACE_CONTRACT.md) §13-§14,
+Related: [integrity-oracle](../../../../wiki/entities/integrity-oracle.md) (the only service this
+one talks to), [DID](../../../../wiki/concepts/did.md), [Interface Contract](../../../../INTERFACE_CONTRACT.md) §13-§14,
 [integrity-dashboard](integrity-dashboard.md) (the one real caller of this service's
 auth endpoints).

@@ -2,7 +2,7 @@
 title: Telemetry Ingestion Pipeline
 acronyms: []
 created: 2026-07-15
-updated: 2026-11-07
+updated: 2026-12-13
 type: concept
 tags: [sdk, metrics, infrastructure, compliance, oracle, telemetry]
 confidence: high
@@ -28,7 +28,7 @@ source_files:
 
 This page is the end-to-end reference for how an agent's behavior becomes a
 stored, scored `telemetry_events` row in the [Integrity Oracle](../entities/integrity-oracle.md)
-(hosted in production on Render at [`https://integrity-oracle.onrender.com`](https://integrity-oracle.onrender.com))
+(hosted as a pilot/testnet deployment on Render at [`https://integrity-oracle.onrender.com`](https://integrity-oracle.onrender.com))
 — from the SDK call that captures one inference, through batching, signing,
 the oracle's ordered request pipeline, to the [AIS](ais.md) formula reading
 the result. It ties together three pages that each own one deep-dive slice:
@@ -175,9 +175,10 @@ unauthenticated OTLP spans remain a separate evidence tier and never feed AIS.
    raw content — full detail and trust-model rationale in [AIS](ais.md).
    Compliance is derived separately (step 7) since it needs live chain
    access this pure function doesn't have.
-6. **ZK proof check.** If `zk_proof` is present, verified against the real
-   Barretenberg verifier (see [ZKP](zkp.md)). If absent, `zk_verified =
-   false` — not an error.
+6. **ZK proof check.** No proof is verified today: a submitted `zk_proof`
+   is recorded but never verified and `zk_verified = false` always
+   (ZKP implementation being revisited; verifier interfaces remain in
+   code, testnet verifier placeholder — see [ZKP](zkp.md)).
 7. **Compliance derivation** (`oracle_compliance`). Mirrors
    `derive.py::derive_compliance`'s "on-chain wins" logic, but runs
    **unconditionally** here rather than as an SDK-side opt-in a caller

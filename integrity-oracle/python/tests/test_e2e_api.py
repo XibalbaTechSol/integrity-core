@@ -158,7 +158,8 @@ def test_telemetry_ingest_phi_rejection(mock_app):
 
     res = client.post("/api/v1/telemetry", json=payload)
     assert res.status_code == 400
-    assert "PHI" in res.json()["detail"]["error"]
+    # Error-body parity with the Rust oracle: {"error": ...}, no "detail" wrapper.
+    assert "PHI" in res.json()["error"]
 
 
 def test_xns_available_and_resolve(mock_app):

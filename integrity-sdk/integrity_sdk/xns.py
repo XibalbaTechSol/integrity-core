@@ -12,12 +12,24 @@ and `onchain == "unverified"`: that means "can't confirm right now", not "taken"
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from urllib.parse import quote
 
 import requests
 
+from integrity_sdk.core.jcs import canonical_bytes
+from integrity_sdk.did import fingerprint_for_pubkey
+
+if TYPE_CHECKING:
+    from integrity_sdk.did import Keypair
+
 ONCHAIN_STATUSES = ("free", "taken", "not_deployed", "unverified")
+
+#: Domain tag of the signed XNS claim statement (see `claim_signing_message`).
+CLAIM_DOMAIN = "integrity.xns.claim.v1"
+_DID_PREFIX = "did:integrity:"
 
 
 @dataclass(frozen=True)
@@ -86,3 +98,123 @@ def check_handle_availability(oracle_url: str, handle: str, *, timeout: float = 
         )
     except (ValueError, KeyError, TypeError) as exc:
         raise XnsAvailabilityError(resp.status_code, f"malformed response: {resp.text}") from exc
+
+
+# ---------------------------------------------------------------------------
+# Claiming a handle: POST /v1/xns/claim requires a signed proof of possession
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class XnsClaim:
+    agent_id: str
+    handle: str
+
+
+class XnsClaimError(RuntimeError):
+    """`status` is the HTTP status, or None when the Oracle was unreachable."""
+
+    def __init__(self, status: int | None, detail: str):
+        super().__init__(f"xns claim failed ({status if status is not None else 'unreachable'}): {detail}")
+        self.status = status
+        self.detail = detail
+
+
+def _normalize_hex(value: str) -> str:
+    v = value.strip()
+    if v[:2] in ("0x", "0X"):
+        v = v[2:]
+    return v.lower()
+
+
+def claim_signing_message(agent_id: str, handle: str, pubkey_hex: str, timestamp: int) -> bytes:
+    """Canonical bytes an Ed25519 claim client signs; byte-identical to the Oracle's
+    `xns_claim_signing_message` (Rust canonical, Python mirror)."""
+    return canonical_bytes({
+        "agent_id": agent_id,
+        "domain": CLAIM_DOMAIN,
+        "ed25519_pubkey_hex": _normalize_hex(pubkey_hex),
+        "handle": handle,
+        "timestamp": timestamp,
+    })
+
+
+def claim_modular_signing_message(
+    agent_id: str, handle: str, pubkey_multibase: str, timestamp: int
+) -> bytes:
+    """Canonical bytes a modular-suite claim client signs (same domain)."""
+    return canonical_bytes({
+        "agent_id": agent_id,
+        "domain": CLAIM_DOMAIN,
+        "handle": handle,
+        "pubkey_multibase": pubkey_multibase,
+        "timestamp": timestamp,
+    })
+
+
+def build_claim_request(
+    agent_id: str, handle: str, keypair: "Keypair", *, now: int | None = None
+) -> dict:
+    """The signed `POST /v1/xns/claim` body for `agent_id` claiming `handle`.
+
+    Raises ValueError before signing if the keypair does not control `agent_id`:
+    a claim for someone else's DID can never verify, so don't send it.
+    """
+    pubkey = keypair.public_bytes()
+    suite_id = getattr(keypair, "suite_id", "ed25519")
+    if agent_id != _DID_PREFIX + fingerprint_for_pubkey(pubkey, suite=suite_id):
+        raise ValueError("agent_id does not match the keypair's public key")
+    timestamp = int(time.time()) if now is None else now
+    if suite_id == "ed25519":
+        pubkey_hex = pubkey.hex()
+        return {
+            "agent_id": agent_id,
+            "handle": handle,
+            "ed25519_pubkey_hex": pubkey_hex,
+            "timestamp": timestamp,
+            "signature": keypair.sign(
+                claim_signing_message(agent_id, handle, pubkey_hex, timestamp)
+            ).hex(),
+        }
+    multibase = keypair.public_key_multibase()
+    return {
+        "agent_id": agent_id,
+        "handle": handle,
+        "pubkey_multibase": multibase,
+        "timestamp": timestamp,
+        "signature": keypair.sign(
+            claim_modular_signing_message(agent_id, handle, multibase, timestamp)
+        ).hex(),
+    }
+
+
+def claim_handle(
+    oracle_url: str,
+    agent_id: str,
+    handle: str,
+    keypair: "Keypair",
+    *,
+    timeout: float = 30.0,
+    now: int | None = None,
+) -> XnsClaim:
+    """Claim `handle` in the Oracle directory, signing the claim proof with `keypair`."""
+    body = build_claim_request(agent_id, handle, keypair, now=now)
+    try:
+        resp = requests.post(
+            f"{oracle_url.rstrip('/')}/v1/xns/claim", json=body, timeout=timeout
+        )
+    except requests.RequestException as exc:
+        raise XnsClaimError(None, str(exc)) from exc
+    if resp.status_code != 200:
+        detail = ""
+        try:
+            payload = resp.json()
+            if isinstance(payload, dict) and isinstance(payload.get("error"), str):
+                detail = payload["error"]
+        except ValueError:
+            pass
+        raise XnsClaimError(resp.status_code, detail or resp.text)
+    try:
+        data = resp.json()
+        return XnsClaim(agent_id=data["agent_id"], handle=data["handle"])
+    except (ValueError, KeyError, TypeError) as exc:
+        raise XnsClaimError(resp.status_code, f"malformed response: {resp.text}") from exc

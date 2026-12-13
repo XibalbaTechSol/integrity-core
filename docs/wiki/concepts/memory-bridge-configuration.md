@@ -1,7 +1,7 @@
 ---
-title: Persistent Memory Bridge
+title: Memory Bridge Configuration
 created: 2026-07-30
-updated: 2026-11-07
+updated: 2026-12-13
 type: concept
 tags: [architecture, sdk, primitive, memory, cortex]
 confidence: high
@@ -11,9 +11,9 @@ source_files:
   - integrity-sdk/integrity_sdk/integrations/cortex.py
 ---
 
-# Persistent Memory Configuration Guide
+# Memory Bridge Configuration Guide
 
-The Persistent Memory Bridge allows agents to anchor their localized memory states cryptographically to the blockchain. Agents use this architecture to prove that their internal knowledge base (e.g. vector stores, session histories, or relational knowledge graphs from [Super-Cortex](https://cortex-managed-pilot.onrender.com)) remains untampered and mathematically verifiable.
+Developer guide for the `TrustVault` memory bridge and its storage backends. For the underlying primitive — genesis root, lineage, and why registration requires anchored memory — see [Persistent Memory Primitive](persistent-memory-primitive.md).
 
 ## Table of contents
 

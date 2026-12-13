@@ -192,10 +192,10 @@ is signed by the `GRAPH_CURATOR_ROLE` holder, never by this CLI.
 
 ```bash
 integrity handle available atlas [--json]   # 0 free, 1 taken/invalid, 3 can't confirm
-integrity handle register atlas [--json]    # Oracle directory claim for your identity (no wallet, no gas)
+integrity handle register atlas [--json]    # Oracle directory claim for your identity (no wallet, no gas; signed claim proof)
 integrity handle register atlas --onchain   # on-chain XibalbaNameService, via your bound SovereignAgent
 integrity handle set-primary|release atlas --onchain   # on-chain only; refused (exit 1) without --onchain
-integrity handle claim <agent-did> atlas    # operator form: directory claim for ANY agent DID
+integrity handle claim <agent-did> atlas    # directory claim for an explicit DID your --identity controls (signed)
 integrity handle resolve atlas.integrity    # on-chain XibalbaNameService lookup
 integrity handle primary-handle 0x…         # on-chain primary handle of a SovereignAgent
 ```
