@@ -35,6 +35,9 @@ def isolated_home(tmp_path, monkeypatch):
     for env_var in (
         "ORACLE_URL", "BCC_MIDDLEWARE_URL", "AUTH_TOKEN", "ENVIRONMENT",
         "RPC_URL", "DEPLOYMENTS_FILE", config.NETWORK_ENV,
+        # `integrity memory` reads these; an ambient value would point a test at a real
+        # Cortex engine (and a real token), which is exactly what must not happen.
+        "CORTEX_URL", "CORTEX_TOKEN", "SUPERMEMORY_URL", "SUPERMEMORY_API_KEY",
     ):
         monkeypatch.delenv(env_var, raising=False)
     # The root `--network` flag sets a process-wide profile; never let one test's leak into the next.

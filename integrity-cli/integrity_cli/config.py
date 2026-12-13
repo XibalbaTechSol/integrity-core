@@ -38,6 +38,12 @@ DEFAULT_CONFIG: dict[str, Any] = {
     # --network profile can move them together with ORACLE_URL.
     "RPC_URL": "http://localhost:8545",
     "DEPLOYMENTS_FILE": "../deployments.local.json",
+    # Cortex memory endpoint used by `integrity memory`. The URL has a default because
+    # the local engine is a known port; the token deliberately does not, for the same
+    # reason AUTH_TOKEN has none: the token IS the scope, so a guessable default would
+    # silently bind a command to somebody's namespace.
+    "CORTEX_URL": "http://127.0.0.1:6769",
+    "CORTEX_TOKEN": "",
 }
 
 # --network profiles. A profile fixes the RPC, the deployments file and the Oracle as one unit,
