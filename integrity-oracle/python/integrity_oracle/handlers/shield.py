@@ -31,6 +31,7 @@ class ShieldObservationRequest(BaseModel):
 
 
 @router.post("/api/v1/shield/token")
+@router.post("/v1/shield/policy-token")
 async def create_shield_policy_token(
     req: ShieldPolicyTokenRequest,
     state: AppState = Depends(get_state),
@@ -61,6 +62,7 @@ async def create_shield_policy_token(
 
 
 @router.post("/api/v1/shield/observe")
+@router.post("/v1/shield/observation")
 async def ingest_shield_observation(
     req: ShieldObservationRequest,
     state: AppState = Depends(get_state),
@@ -81,6 +83,7 @@ async def ingest_shield_observation(
 
 
 @router.get("/api/v1/shield/unregistered")
+@router.get("/v1/shield/unregistered-agents")
 async def get_unregistered_agents(
     limit: int = Query(default=100, ge=1, le=1000),
     state: AppState = Depends(get_state),

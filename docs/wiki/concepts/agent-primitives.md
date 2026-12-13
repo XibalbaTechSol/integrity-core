@@ -137,7 +137,7 @@ When developers extend the protocol or deploy new contracts, they must explicitl
 * **Custody**: The admin/owner role is assigned to the agent's `SovereignAgent` contract address. 
 * **Call Routing**: Admin actions (such as declaring compliance flags or updating metadata) must be routed via `SovereignAgent.execute(target, value, data)`.
 * **Use Cases**:
-  * Individual prediction clones (e.g., [IntegrityMarket](integrity-market.md)).
+  * Individual prediction clones (e.g., [IntegrityMarket [ARCHIVED]](../../archive/2026-12/wiki/concepts/integrity-market.md)).
   * Bespoke agent-to-agent task and service escrows.
   * Private, agent-specific data attestation vaults.
 * **Implications**: High gas efficiency (cloning avoids full bytecode deployment costs), sandboxed stake/liabilities, and unified controller rotation (compromised EOA keys can be rotated without modifying the individual clones).

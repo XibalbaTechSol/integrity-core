@@ -4433,3 +4433,87 @@ writeup: PRODUCTION_GAPS.md §18.
 - Ran `scripts/wiki_toc.py`, `scripts/wiki_linter.py`, and `scripts/check_docs.py` (0 errors, 0 orphans, 0 dead links).
 
 
+
+## [2026-12-13] audit | Wiki accuracy pass against STATUS.md / ecosystem plan
+
+- Marked governance, integrity-market, zkp, and integrity-zkp pages
+  [ARCHIVED]/[PARTIAL]: those surfaces were cut/moved to `integrity-lab` under
+  the ecosystem plan and their source files no longer exist in this repo;
+  dropped dead `source_files`, lowered confidence, added status banners.
+- Corrected cross-chain and zk-ml pages (CCIP bridge and Noir circuit removed),
+  testing-strategy source paths (dashboard now in `integrity-console`),
+  repository-implementation-plans execution-plan path, and WIKI_SCHEMA
+  dashboard location/publication flow.
+- Toned down claims that outran STATUS.md testnet-prototype honesty:
+  "guarantee deterministic safety", "zero-probability unauthorized state
+  spaces", "HIPAA-compliant" memory traces, "hosted in production" Render
+  endpoints, and sub-millisecond latency claims on the landing page.
+- Added a readiness boundary and Personal Care Agency OS private-pilot note to
+  `index.md` and the enterprise page; fixed the stale 7-contract
+  `PrimitiveSet` TOC description.
+- Verified: `scripts/wiki_toc.py --check` (38 pages current),
+  `scripts/check_docs.py` (authority, links, wiki index pass), AIS weights
+  against `integrity-oracle/scoring-core/src/lib.rs`.
+
+## 2026-12-13 — Deep architecture audit vs code at HEAD 570e79b
+
+Rewrote wiki architecture claims to match actual code: added
+`architecture/current-architecture.md` (components, governed-action flow, two
+identity generations, observe-only defaults, Rust/Python oracle divergence,
+deployments-file gap, removed architecture). Removed market/governance API
+sections from oracle entity; corrected contracts inventory (52 .sol, removed
+markets/governance/CCIP, missing v3 singletons in deployments file); AIS ZK
+boost documented as dead code and write path as bcc_middleware→AISRegistry;
+BCC/packs pages now state shadow-by-default, unsigned stub packs; DID page
+documents v2 subject identity (Python-oracle-only routes) and unauthenticated
+XNS directory claims; dashboard/userapi bannered [EXTRACTED]; governance body
+banner added; market/ZK titles marked [ARCHIVED]; sub-millisecond claims
+removed as unbenchmarked; production-deployment language corrected to
+pilot/testnet.
+
+## 2026-12-13 — Archived irrelevant wiki pages; Rust oracle canonical
+
+Moved six pages out of `docs/wiki/` into `docs/archive/2026-12/wiki/`
+(concepts: governance, integrity-market, former ZKP pipeline; entities:
+integrity-zkp, integrity-dashboard, integrity-userapi), fixing inbound
+links, `WIKI_INDEX.md` (39 → 34 pages), and `index.md`. Kept a short current
+ZKP status stub at `concepts/zkp.md`: ZKP implementation being revisited,
+verifier interfaces remain in code (`IZkVerifier`, `VerifierRegistry`,
+`RejectAllZkVerifier`), testnet verifier placeholder. `SPECIFICATION.md`,
+`architecture/current-architecture.md`, and `entities/integrity-oracle.md`
+now state the Rust oracle is canonical and deployed on Google Cloud, with
+the Python port under a parity requirement (parity work in progress, not
+primary, not deployed), no `integrity-zkp/` current component, and
+dashboard/userapi in `integrity-console`.
+
+## 2026-12-13 — Correction: memory pages renamed for clarity
+
+`concepts/agent-memory.md` renamed to
+`concepts/persistent-memory-primitive.md` (concept: genesis root/lineage) and
+`concepts/persistent-memory.md` renamed to
+`concepts/memory-bridge-configuration.md` (developer guide:
+TrustVault/backends), with repeated genesis/anchoring background trimmed from
+the guide and both pages cross-linked. Earlier log entries referencing the
+old filenames are historical operator records and are left unchanged.
+Live-exercise claims in this wiki remain dated operator records, not
+code-verified status.
+
+## 2026-12-13 — Oracle parity: subject registration in Rust
+
+`POST /v1/subject/challenge|register`, `GET /v1/subject/{subject}`, and
+`POST …/rotate` ported from the Python oracle to canonical Rust
+(`subjects.rs`, existing `0028_subjects.sql` schema), verified against a
+Python-SDK-signed envelope; Python rotation nonce-order bug fixed in both.
+Python route aliases added (57/64 canonical routes); 7 missing routes locked
+in `python/tests/test_route_parity.py`. Handler-level parity not yet
+achieved. XNS unauthenticated claim and hook AOS-field fixes scoped, pending
+owner approval to edit/test in this repo.
+
+## 2026-12-13 — XNS claim auth + hook AOS fields fixed
+
+Owner approved editing/testing integrity-core. XNS claims now require
+`integrity.xns.claim.v1` signed proof of possession in both oracles + CLI/SDK
+signing; SDK resolves AOS context before signing into canonical
+`intent_rationale` and the hook supplies real AOS fields. Tests: cargo
+workspace 308 passed; Python oracle 146; CLI 244; bcc_middleware 490;
+SDK 926 passed (24 pre-existing env errors, missing contracts deps).

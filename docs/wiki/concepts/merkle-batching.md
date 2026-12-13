@@ -1,13 +1,15 @@
 ---
 title: Merkle Batching & Anchoring Convention
 created: 2026-07-07
-updated: 2026-09-15
+updated: 2026-12-13
 type: concept
 tags: [cryptography, layer-2]
 confidence: high
 source_files:
   - docs/INTERFACE_CONTRACT.md
 ---
+
+> **Three anchoring systems share one Merkle convention** (keccak256, sorted pairs): (1) BCC commitment batches → `ActionAnchor` (best-effort; failed batches not durably retained); (2) receipt epoch checkpoints → same `ActionAnchor` (off by default); (3) legacy per-agent `StateAnchor` memory roots (read-only in current flows; the Oracle does not anchor telemetry roots — `merkle_root_id` is always null).
 
 ## Table of contents
 

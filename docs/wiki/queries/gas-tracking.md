@@ -1,9 +1,12 @@
 ---
 title: Gas Tracking & Optimization Data
 type: query
-updated: 2026-09-15
+updated: 2026-12-13
 confidence: high
 ---
+
+> **[HISTORICAL]** Auto-generated gas data includes legacy actions (register_primitives, market resolve/allocate) for contracts removed from this repo. Do not use as current cost guidance.
+
 # Gas Tracking Data
 > Last updated: 2026-09-15 21:25:23
 

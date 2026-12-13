@@ -1,7 +1,7 @@
 ---
 title: integrity-sdk
 created: 2026-07-07
-updated: 2026-12-09
+updated: 2026-12-13
 type: entity
 tags: [sdk, identity, metrics, infrastructure, policy-packs, control-layer, billing]
 confidence: high
@@ -49,6 +49,8 @@ source_files:
 The primary developer SDK for building autonomous agents on top of Integrity Protocol (Python 3.12+). It provides the complete toolkit to give an AI agent a self-sovereign cryptographic identity, compile and load [Policy Packs](policy-packs.md), intercept tool calls via [BCC pre-execution hooks](../concepts/bcc.md), stream privacy-preserving OpenTelemetry, and calculate local metrology.
 become a self-sovereign, on-chain, reputation-bearing participant.
 
+> **Current architecture notes (HEAD):** v2 subject identity (`integrity_sdk/identity/`, four role keys, `agent.did.json` v2) exists alongside legacy key-DIDs; subject registration routes exist only in the Python oracle (see [integrity-oracle](integrity-oracle.md)). Markets/ZK prover surfaces were removed — any market/ZK sections below are historical. AIS exists in three implementations pinned by test vectors: Rust `scoring-core` (authoritative), Python oracle port, and SDK `core/ais_reward.py`/`ais_local.py` (local feedback).
+
 ## Table of contents
 
 - [Dependency boundary](#dependency-boundary)
@@ -60,7 +62,6 @@ become a self-sovereign, on-chain, reputation-bearing participant.
 - [Two dangling-reference gaps, closed 2026-07-11](#two-dangling-reference-gaps-closed-2026-07-11)
 - [Telemetry integrations and privacy defaults, 2026-09-15](#telemetry-integrations-and-privacy-defaults-2026-09-15)
 - [PHI/PII redaction](#phi-pii-redaction)
-- [Markets](#markets)
 - [Also](#also)
 - [Shared Billing Gateway (billing/, added 2026-11-13)](#shared-billing-gateway-billing-added-2026-11-13)
 - [MCP server deprecation (removed in e1bf9ff3)](#mcp-server-deprecation-removed-in-e1bf9ff3)
@@ -247,23 +248,15 @@ dicts/lists. See [Observability & PHI Safety](../concepts/observability-vtl.md)
 for the still-open half (oracle-side defense in depth, LLM-as-judge — both
 `[PLANNED]`).
 
-## Markets
-
-`markets.py` — `enter_prediction`, `enter_binary_option`, `allocate_capital`:
-builds a real [BCC commitment](../concepts/bcc.md), routes through
-[bcc_middleware](bcc_middleware.md), calls the relevant
-[Integrity Market](../concepts/integrity-market.md) contract via
-execute-routing. `registration.py`'s `_VERTICALS` extended with
-`prediction_market`/`trading`/`capital_allocation` compliance verticals.
-
 ## Also
 
 - `bcc.py` — signed [BCC commitment](../concepts/bcc.md) construction, including
   chain/deployment binding and an optional canonical `invocation_id`.
 - `posttool_report.py` — emits append-only post-tool effect reports correlated by
   `invocation_id`; it does not mutate the original intent or prove the external effect.
-- `prover.py` — real `nargo`/`bb` [ZK proof](../concepts/zkp.md) generation,
-  including exact anchored-BCC-leaf binding. `chain.set_zk_identity_commitment`
+- No ZK prover ships in the SDK today (`prover.py` was removed with the
+  proving pipeline; ZKP implementation being revisited — see
+  [ZKP current status](../concepts/zkp.md)). `chain.set_zk_identity_commitment`
   routes the registry's one-time identity pin through `SovereignAgent.execute`.
 - `security/attestation.py` — real AWS Nitro attestation *verification* (gen
   needs enclave hardware — honest, documented gap).
@@ -291,7 +284,7 @@ The experimental standalone `mcp_server.py` was removed in commit `e1bf9ff3`. Ex
 
 Current integrations instead use:
 - `IntegrityAgent.open(agent_slug=..., harness=...)` via `agent_runtime.py` for direct in-process SDK binding.
-- Native pre-tool hooks and hook runners (`integrity_sdk.hook_runner`) for sub-millisecond, fail-closed policy enforcement.
+- Native pre-tool hooks and hook runners (`integrity_sdk.hook_runner`) for in-process (unbenchmarked), fail-closed policy enforcement.
 
 Harness configs (`settings.json`, Claude/Codex profiles) must not declare an `integrity` MCP server entry.
 

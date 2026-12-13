@@ -45,6 +45,7 @@ class MemoryAnchorRequest(BaseModel):
 
 
 @router.post("/api/v1/audit/log")
+@router.post("/v1/audit/ingest")
 async def ingest_audit_log(
     req: AuditIngestRequest,
     state: AppState = Depends(get_state),
@@ -65,6 +66,7 @@ async def ingest_audit_log(
 
 
 @router.post("/api/v1/audit/effect")
+@router.post("/v1/audit/effect")
 async def submit_audit_effect(
     req: AuditIngestRequest,
     state: AppState = Depends(get_state),
@@ -73,6 +75,7 @@ async def submit_audit_effect(
 
 
 @router.get("/api/v1/audit/invocation/{invocation_id}")
+@router.get("/v1/audit/invocation/{invocation_id}")
 async def get_audit_invocation_join(
     invocation_id: str,
     state: AppState = Depends(get_state),
@@ -82,6 +85,7 @@ async def get_audit_invocation_join(
 
 
 @router.get("/api/v1/audit/intent/{intent_hash}")
+@router.get("/v1/audit/intent/{intent_hash}")
 async def get_audit_intent_join(
     intent_hash: str,
     state: AppState = Depends(get_state),
@@ -91,6 +95,7 @@ async def get_audit_intent_join(
 
 
 @router.get("/api/v1/audit/log")
+@router.get("/v1/audit-log")
 async def get_audit_log(
     did: str | None = None,
     limit: int = Query(default=100, ge=1, le=1000),

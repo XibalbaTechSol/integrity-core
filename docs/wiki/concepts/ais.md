@@ -2,7 +2,7 @@
 title: Agent Integrity Score (AIS) — Deterministic Reward Function
 acronyms: [AIS]
 created: 2026-07-07
-updated: 2026-11-07
+updated: 2026-12-13
 type: concept
 tags: [metrics, reward-function, control-layer, rl]
 confidence: high
@@ -27,6 +27,8 @@ Where:
 - $\lambda > 0$ is the coupling coefficient aligning the agent's Markov Decision Process (MDP) with cryptographic truth.
 
 Any hallucination, broken behavioral commitment, or unauthorized execution causes catastrophic reward degradation ($\text{AIS} \to 0$), rendering bad behavior mathematically sub-optimal.
+
+> **Implementation reality:** the ZK boost factor is dead code today — telemetry ingest hardcodes `zk_verified=false`, `RejectAllZkVerifier` is deployed, so the boost is always 1.0. Authoritative scoring is Rust `scoring-core`; Python-oracle and SDK ports exist as mirrors/local feedback. On-chain write path is bcc_middleware → `AISRegistry.postCheckpoint` for actor-bound agents only; legacy `ReputationRegistry` is read-only cross-check. OTLP/gRPC telemetry never feeds AIS (unsigned, observability-only); only the signed HTTP ingest path does.
 
 ## Table of contents
 
@@ -59,7 +61,7 @@ Default weights (sum to 1.0):
 ### Zero-Knowledge Proving Boost
 $$\text{ZK\_boost} = 1.0 + 0.15 \times \text{verified\_event\_ratio}$$
 
-Where `verified_event_ratio` represents the proportion of telemetry events accompanied by a valid, independently verified zero-knowledge proof (see [ZKP](zkp.md)).
+Where `verified_event_ratio` represents the proportion of telemetry events accompanied by a valid, independently verified zero-knowledge proof. It is currently always 0 — no proof is verified today (ZKP implementation being revisited; see [ZKP](zkp.md)) — so the boost is inert at 1.0.
 
 ---
 
@@ -103,7 +105,7 @@ flowchart LR
     Agent["Autonomous Agent<br/>(SDK / CLI)"] -->|"signed POST /v1/telemetry/ingest<br/>(otel_spans + derived_signals)"| Oracle["Integrity Oracle<br/>(https://integrity-oracle.onrender.com)"]
     Oracle -->|"Re-derive admissible inputs<br/>(fail-closed if evidence absent)"| Recompute["Deterministic Recomputation<br/>S_entropy · S_grounding · S_sacrifice · S_compliance"]
     Recompute --> Formula["AIS = Π(S^w) · ZK_boost<br/>(scoring-core geometric model)"]
-    ZK["Barretenberg ZK Proof<br/>(bb verify)"] -.->|"up to 1.15× multiplier"| Formula
+    ZK["ZK boost: RETIRED<br/>(always 1.0)"] -.-> Formula
     Formula --> Tier["Identity Ceiling Clamp<br/>(Tier 0–4 limits)"]
     Tier --> API["GET /v1/agent/{id}/ais<br/>+ live SSE push (/v1/stream)"]
     Tier --> Chain["Base L2 On-Chain Anchor<br/>(ReputationRegistry)"]

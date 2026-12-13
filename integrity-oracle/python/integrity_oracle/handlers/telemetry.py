@@ -120,7 +120,9 @@ async def get_telemetry_history(
 
 
 @router.get("/api/v1/telemetry/volume")
+@router.get("/v1/agent/{did}/telemetry/volume")
 async def get_telemetry_volume(
+    did: str | None = None,
     state: AppState = Depends(get_state),
 ) -> dict[str, Any]:
     buckets = await otel_volume_buckets(state.db_pool)
@@ -128,7 +130,9 @@ async def get_telemetry_volume(
 
 
 @router.get("/api/v1/otel/volume")
+@router.get("/v1/agent/{did}/otel/volume")
 async def get_otel_volume(
+    did: str | None = None,
     state: AppState = Depends(get_state),
 ) -> dict[str, Any]:
     buckets = await otel_volume_buckets(state.db_pool)
@@ -136,6 +140,7 @@ async def get_otel_volume(
 
 
 @router.get("/api/v1/agents/{did}/usage")
+@router.get("/v1/agent/{did}/usage")
 async def get_agent_usage(
     did: str,
     state: AppState = Depends(get_state),
@@ -146,6 +151,7 @@ async def get_agent_usage(
 
 
 @router.get("/api/v1/agents/{did}/events")
+@router.get("/v1/agent/{did}/events")
 async def get_agent_events(
     did: str,
     limit: int = Query(default=100, ge=1, le=1000),
@@ -156,7 +162,9 @@ async def get_agent_events(
 
 
 @router.get("/api/v1/traces/recent")
+@router.get("/v1/agent/{did}/otel/traces")
 async def get_recent_traces(
+    did: str | None = None,
     limit: int = Query(default=50, ge=1, le=500),
     state: AppState = Depends(get_state),
 ) -> dict[str, Any]:
@@ -165,7 +173,9 @@ async def get_recent_traces(
 
 
 @router.get("/api/v1/traces")
+@router.get("/v1/agent/{did}/traces")
 async def get_traces(
+    did: str | None = None,
     limit: int = Query(default=50, ge=1, le=500),
     state: AppState = Depends(get_state),
 ) -> dict[str, Any]:
@@ -174,6 +184,7 @@ async def get_traces(
 
 
 @router.get("/api/v1/traces/{trace_id}")
+@router.get("/v1/traces/{trace_id}")
 async def get_trace_tree(
     trace_id: str,
     state: AppState = Depends(get_state),

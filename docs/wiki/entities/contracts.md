@@ -1,7 +1,7 @@
 ---
 title: contracts
 created: 2026-07-07
-updated: 2026-12-09
+updated: 2026-12-13
 type: entity
 tags: [layer-2, identity, tokenomics, compliance, control-layer, wallet-stack, erc8004]
 confidence: high
@@ -52,10 +52,10 @@ even though the ordinary contract unit tests can pass.
 - **Trust Layer Singletons (`contracts/src/trust/`):**
   - `AgentRegistry.sol` & `AgentLineageRegistry.sol`: canonical identity registry of active agents, controllers, lineage, and policy parameters.
   - `StakeVault.sol`: shared collateral vault ($ITK) with per-action locking, unbonding delay, dispute slashes, and latching freeze logic.
-  - `AISRegistry.sol`: oracle-posted score checkpoints (basis points, `0..10000`) and evidence Merkle roots.
+  - `AISRegistry.sol`: score checkpoints posted by bcc_middleware's scoring loop (the Oracle itself never writes chain) (basis points, `0..10000`) and evidence Merkle roots.
   - `ActionAnchor.sol`: shared tamper-evident action trace Merkle root anchor.
   - `PolicyRegistry.sol`: per-domain call policy and Merkle-verified action graphs.
-  - `TrustConfig.sol`: governance-owned registry wiring the active vault, policy, and reward contracts.
+  - `TrustConfig.sol`: admin-owned registry (no on-chain governance contract exists) wiring the active vault, policy, and reward contracts.
 - **Discovery & ERC-8004 (`contracts/src/kernel/`):**
   - `IntegrityERC8004Registry.sol`: ERC-8004-shaped Identity Registry for public discovery, linking agentURIs with cryptographic two-way `did:integrity:...` service backlinks and CAIP-10 registrations.
   - `IntegrityIdentityReadV1.sol`: read-only discovery facade resolving DID documents and account metadata.
@@ -64,8 +64,9 @@ even though the ordinary contract unit tests can pass.
   - `StateAnchor.sol`: durable state and memory head anchor.
 - **Integrity Health Stack (`contracts/src/health/`):**
   - `CoveredEntityRegistry`, `SmartBAAFactory`, `SmartBAA`, `HIPAAGuardrailRegistry`, `AgentAuthorityResolver`, `EHRGate`.
-- **Markets (`contracts/src/markets/`):**
-  - `IntegrityMarket.sol`, `MarketFactory.sol`, `A2ACapitalPool.sol`.
+- **Removed:** markets (`IntegrityMarket`, `MarketFactory`, `A2ACapitalPool`), on-chain governance, and the CCIP bridge were cut to `integrity-lab`; no `contracts/src/markets/` directory exists at HEAD. See [Integrity Market [ARCHIVED]](../../archive/2026-12/wiki/concepts/integrity-market.md) and [Governance [ARCHIVED]](../../archive/2026-12/wiki/concepts/governance.md).
+- **Full inventory at HEAD:** 52 `.sol` files — `core/` 6, `framework/` 12, `health/` 6, `kernel/` 2, `oracle/` 7 (incl. legacy `ReputationRegistry`, `StateAnchor`, `RejectAllZkVerifier`), `trust/` 11, `wallet/` 8. Two ERC20s exist: `oracle/IntegrityToken.sol` and `trust/ITK.sol`.
+- **Deployment caveat:** committed `deployments.baseSepolia.json` predates the v3 singletons — it lacks `AgentRegistry`, `AISRegistry`, `ActionAnchor`, `StakeVault`, `PolicyRegistry`, `TrustConfig`. `contracts/script/Deploy.s.sol` deploys/wires them, but as shipped, on-chain registration, AIS checkpoints, and BCC anchoring against Base Sepolia degrade to logged no-ops/skips.
 - **`XibalbaNameService` (XNS, `contracts/src/framework/XibalbaNameService.sol`,
   added 2026-07-11):** maps human-readable handles (`"hermes.integrity"`) to a
   registered agent's `SovereignAgent` address. Self-service and
@@ -90,7 +91,7 @@ even though the ordinary contract unit tests can pass.
   callData)` action is fixed at propose time and run verbatim (no
   accept-actions-at-execute path → actions can't be mutated between vote and
   execute), `nonReentrant`, gated on an ETA + a bounded `GRACE_PERIOD`. Full
-  design + lifecycle: [Governance](../concepts/governance.md).
+  design + lifecycle: [Governance [ARCHIVED]](../../archive/2026-12/wiki/concepts/governance.md).
 - **`IntegrityIdentityReadV1` (`contracts/src/kernel/IntegrityIdentityReadV1.sol`,
   added 2026-08-17):** a read-only Integrity identity discovery facade over
   `XibalbaAgentRegistry`. It resolves by DID, DID hash, and `SovereignAgent`,
@@ -150,7 +151,7 @@ even though the ordinary contract unit tests can pass.
 - **Deployed to Base Sepolia** (chainId 84532): `XibalbaAgentRegistry` at
   `0x72e21e44AdD6d6e7CAa02eaedF078630afC40819`, `AgentPrimitivesFactory` at
   `0x215f39C8a2Cea2F8c6976fA10bbf48479825aD6e`, plus the market-layer
-  singletons (see [Integrity Market](../concepts/integrity-market.md)). Full
+  singletons (see [Integrity Market [ARCHIVED]](../../archive/2026-12/wiki/concepts/integrity-market.md)). Full
   set in `deployments.baseSepolia.json`. **`XibalbaNameService` and
   `IntegrityGovernance` are both wired into `Deploy.s.sol` (genesis) and
   verified against local anvil, but not yet broadcast to Base Sepolia** —
@@ -184,7 +185,7 @@ even though the ordinary contract unit tests can pass.
   **existing Base Sepolia address
   still contains the older fail-closed placeholder bytecode**, so source capability
   must not be described as deployed capability until a separately approved verifier
-  deployment is read back and exercised on-chain. See [ZKP](integrity-zkp.md) and
+  deployment is read back and exercised on-chain. ZKP implementation is being revisited; verifier interfaces remain in code and the testnet verifier is a placeholder. See [ZKP current status](../concepts/zkp.md) and
   `PRODUCTION_GAPS.md` §26.
 - `CCIPReputationBridge.sol` — **reworked 2026-07-11**, no longer a gap in the
   sense of being architecturally incompatible with the per-agent clone model: it

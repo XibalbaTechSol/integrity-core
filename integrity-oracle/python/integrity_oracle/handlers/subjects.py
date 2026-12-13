@@ -197,14 +197,18 @@ async def rotate_subject(
         "memory_root": existing["memory_root"],
         "memory_epoch": existing["memory_epoch"],
     }
-    if not await store.replace(record, expected_version=int(existing["version"])):
-        raise IdentityConflictError(
-            "subject changed while this rotation was being applied; retry with a fresh document"
-        )
+    # Consume before persisting, matching register and the Rust oracle: a rotation
+    # naming an unknown/expired/replayed nonce must leave the stored document
+    # untouched. (This previously replaced first and consumed after, so a bad-nonce
+    # rotation mutated the document and then returned 409.)
     if not await store.consume_nonce(
         nonce=req.envelope["nonce"], subject=subject, audience="integrity:identity-document"
     ):
         raise SubjectNonceReplayError(
             "rotation nonce is unknown, expired, issued for another audience, or already used"
+        )
+    if not await store.replace(record, expected_version=int(existing["version"])):
+        raise IdentityConflictError(
+            "subject changed while this rotation was being applied; retry with a fresh document"
         )
     return SubjectResponse(**record)

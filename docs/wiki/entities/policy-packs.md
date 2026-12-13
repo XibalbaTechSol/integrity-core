@@ -1,7 +1,7 @@
 ---
 title: Policy Packs & Developer Extensibility
 created: 2026-11-07
-updated: 2026-11-07
+updated: 2026-12-13
 type: entity
 tags: [compliance, cryptography, infrastructure, sdk]
 confidence: high
@@ -20,6 +20,8 @@ source_files:
 # Policy Packs & Developer Extensibility
 
 Policy Packs are the primary extension point of the Integrity Protocol AI Agent Control Layer. Rather than relying on rigid, hard-coded runtime shims or ungrounded heuristic guardrails, developers author, sign, and deploy modular, versioned **Policy Packs** (`integrity.pack/1`) that enforce deterministic pre-execution invariants on agent tool calls, network egress, and data mutations.
+
+> **Default deployment is observe-only:** shadow mode ON, signed pack OFF (`BCC_POLICY_ENGINE=rego`), receipts OFF unless `BCC_RECEIPT_DIR`+keys set, AIS-zone gate OFF, receipt anchoring OFF. The policy engine itself fails closed; the default stack does not enforce. In-repo packs are unsigned (base/hipaa are one-rule stubs; bcc is the full port) and this repo's CLI has no pack-signing command (delegated to Shield). Middleware nonce/circuit-breaker state is in-memory (restart resets replay protection).
 
 ## Table of contents
 
@@ -59,7 +61,7 @@ flowchart TD
         S -->|"BCC_POLICY_PACK_DIR +<br/>BCC_POLICY_PACK_HASH"| L["load_pack() Loader<br/>(Atomic byte verification)"]
         L --> E{"Engine Switch<br/>(BCC_POLICY_ENGINE)"}
         E -->|OPA| OPA["Local OPA Engine<br/>(REST evaluation)"]
-        E -->|WASM| WASM["Embedded WASM Engine<br/>(In-process sub-ms)"]
+        E -->|WASM| WASM["Embedded WASM Engine<br/>(In-process in-process)"]
     end
 
     subgraph Agent["Autonomous Agent"]

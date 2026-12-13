@@ -1,7 +1,7 @@
 ---
 title: trust-layer
 created: 2026-11-11
-updated: 2026-12-09
+updated: 2026-12-13
 type: entity
 tags: [layer-2, tokenomics, staking, control-layer, security, singletons, wallet-stack]
 confidence: high
@@ -28,7 +28,7 @@ source_files:
 The trust layer is the on-chain economic tier of the protocol: it turns an agent's
 [Agent Integrity Score](../concepts/ais.md) into consequences. A registered agent stakes ITK, each
 action it executes locks some of that stake, and a score that falls below a threshold freezes the
-agent until governance acts. It is the slowest of the protocol's control loops and is opt-in:
+agent until an authorized operator/admin resolves the dispute (no on-chain governance contract exists today). It is the slowest of the protocol's control loops and is opt-in:
 policy evaluation and signed receipts work without it.
 
 All trust layer contracts are canonical shared **singletons** keyed by agent address (`AgentRegistry`, `StakeVault`, `AISRegistry`, `ActionAnchor`, `PolicyRegistry`, `TrustConfig`). Both `SovereignAgent` and modular smart accounts running `IntegrityHook.sol` consume these views (`IAgentRegistryView`, `IAISRegistryView`, `IStakeVaultView`) directly to enforce bounds on-chain.

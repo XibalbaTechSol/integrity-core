@@ -6,6 +6,14 @@ integrator would actually observe, not one per commit.
 
 ## Unreleased
 
+- **Changed (breaking):** `POST /v1/xns/claim` now requires a signed
+  `integrity.xns.claim.v1` proof of possession (`ed25519_pubkey_hex` or
+  `pubkey_multibase`, `timestamp` within +/-300 s, `signature` over the canonical
+  JSON binding `agent_id`, `handle`, pubkey, and timestamp). Unsigned, wrong-signer,
+  stale, or different-handle proofs are rejected `401` before any write; malformed
+  encodings `400`. `agent_id` must be a `did:integrity:` DID. See
+  `docs/INTERFACE_CONTRACT.md` §4.6.
+
 - **Added (registration v3, PR 4.3):** `POST /v1/agent/{id}/onchain/attestation` and
   `POST /v1/agent/{id}/onchain/sync`. The attestation route requires an existing off-chain
   registration whose Ed25519 key signed the EIP-712 `RegisterAgent` digest (computed by the

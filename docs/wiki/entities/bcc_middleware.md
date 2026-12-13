@@ -1,7 +1,7 @@
 ---
 title: bcc_middleware
 created: 2026-07-07
-updated: 2026-11-11
+updated: 2026-12-13
 type: entity
 tags: [infrastructure, compliance, cryptography, metrics, policy-packs, control-layer]
 confidence: high
@@ -36,10 +36,12 @@ source_files:
 The pre-execution policy enforcement gateway (FastAPI + OPA / WASM). An autonomous agent signs a
 [BCC commitment](../concepts/bcc.md) to what it is about to execute and POSTs it to
 `POST /v1/bcc/intercept`; this service evaluates the intent against active developer
-[Policy Packs](policy-packs.md) in sub-millisecond latency, producing signed decision receipts.
+[Policy Packs](policy-packs.md) (latency unbenchmarked in-repo), producing signed decision receipts.
 It also runs a second, independent responsibility: a periodic background loop
 that pushes each agent's oracle-computed [AIS](../concepts/ais.md) on-chain to Base L2 and
 raises slashing disputes when behavioral commitments are broken.
+
+> **Default deployment is observe-only:** shadow mode ON, signed pack OFF (`BCC_POLICY_ENGINE=rego`), receipts OFF unless `BCC_RECEIPT_DIR`+keys set, AIS-zone gate OFF, receipt anchoring OFF. The policy engine itself fails closed; the default stack does not enforce. In-repo packs are unsigned (base/hipaa are one-rule stubs; bcc is the full port) and this repo's CLI has no pack-signing command (delegated to Shield). Middleware nonce/circuit-breaker state is in-memory (restart resets replay protection).
 
 ## Table of contents
 
@@ -282,7 +284,7 @@ is no longer true — `agent_id_to_address` now resolves the real
 agent_id)` (an oracle lookup), matching what `EHRGate.checkAccess`/
 `ComplianceGate` actually treat as `msg.sender`. Not independently re-verified
 end-to-end against a live current-schema oracle this session (see
-[integrity-dashboard](integrity-dashboard.md)'s demo section: no such oracle instance was
+[archived integrity-dashboard page](../../archive/2026-12/wiki/entities/integrity-dashboard.md)'s demo section: no such oracle instance was
 running), but the placeholder code path itself is confirmed gone from source.
 
 ## Evidence anchoring now targets a dedicated contract, not each agent's memory StateAnchor (B4, 2026-10-05)

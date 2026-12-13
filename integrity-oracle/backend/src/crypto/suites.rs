@@ -9,6 +9,12 @@
 //! - `hybrid-ed25519-ml-dsa-65` (`0xa0 0x24`, 1984B pk, 3373B sig, strict `AND` over
 //!   `b"integrity.hybrid.ed25519-mldsa65.v1\x00" || message`)
 //!
+//! Known parity gap: the Python SDK registry also offers `ed448`
+//! (`0x83 0x24`, 57B pk, 114B sig), so the Python oracle accepts ed448 subject
+//! keys this crate refuses as an unsupported multicodec prefix. aws-lc-rs 1.17
+//! exposes no ED448 verification algorithm; closing this needs a new crypto
+//! dependency (owner decision), not a workaround.
+//!
 //! **No Algorithm Downgrade:** Verification always dispatches from the multicodec prefix
 //! stored in the registered agent record (`agents.ed25519_pubkey` BYTEA), never from an
 //! untrusted claim in the incoming HTTP request.

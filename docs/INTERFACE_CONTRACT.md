@@ -659,6 +659,38 @@ runtime aggregation). Doesn't affect the live server at all (only the separate
 whichever of the two structs currently has room**, not just be appended to
 `ApiDocCore`, or it will silently vanish from the generated spec the same way.
 
+### 4.6 XNS handle claim (`POST /v1/xns/claim`, oracle both implementations)
+
+Claiming a handle in the Oracle directory requires proof of possession of the key
+the claiming DID commits to — an unsigned claim is rejected, so nobody can claim
+(or squat) a handle for another agent. Request body:
+
+```json
+{
+  "agent_id": "did:integrity:<64 lowercase hex fingerprint>",
+  "handle": "atlas",
+  "ed25519_pubkey_hex": "<64 hex, no 0x>",   // or "pubkey_multibase": "z..." for modular suites
+  "timestamp": 1800000000,                    // unix seconds, accepted within +/-300 s
+  "signature": "<hex>"
+}
+```
+
+`signature` is over the RFC 8785 canonical JSON of
+`{"agent_id": ..., "domain": "integrity.xns.claim.v1", "ed25519_pubkey_hex": ...,
+"handle": ..., "timestamp": ...}` (modular form replaces `ed25519_pubkey_hex` with
+`pubkey_multibase`, same domain) — the same DID/key/freshness checks as off-chain
+registration (§6.3), with the handle inside the signed payload so a proof cannot be
+replayed for a different handle. Verification runs before any on-chain check or DB
+write in both oracles (Rust canonical; Python mirror, identical semantics).
+Errors use the shared `{"error": ...}` body: missing proof, DID/key mismatch, bad
+signature, or stale timestamp `401` (`xns claim proof rejected: ...`); malformed
+handle/DID/key/signature encoding `400`; handle taken or agent already holds a
+different one `409`; on-chain namespace unverifiable `503` (Rust; fails closed).
+`agent_id` must be a `did:integrity:` DID (a bare id cannot prove possession); the
+agent need not exist in `agents`. Clients: SDK `integrity_sdk.xns.claim_handle` /
+`build_claim_request`; CLI `handle register` / `handle claim` sign with the local
+identity key and refuse a DID that identity does not control.
+
 ## 5. Zero-knowledge proving pipeline (must be real, end-to-end)
 
 1. Circuit lives in `integrity-zkp/circuit/src/main.nr` (Noir) — a workspace
@@ -1001,6 +1033,46 @@ Evidence revocation is agent-authorized and audit-preserving:
    `{"signature":"<hex>","reason":"<1-500 UTF-8 bytes>"}`. It sets `revoked_at`
    and `revoked_reason`, consumes the nonce, and returns the newly derived
    `effective_tier`; it never deletes the evidence row.
+
+### 6.3b Identity v2 subjects (oracle, both implementations)
+
+A subject (`did:integrity:agent:<26 lowercase base32 chars>`, 128 random bits) is the
+durable logical agent; its four role-separated keys (`subject`, `authorize`,
+`telemetry`, `device`) rotate around it. The Rust oracle is canonical and deployed;
+the Python oracle must answer identically (route parity is locked by
+`integrity-oracle/python/tests/test_route_parity.py`). Schema:
+`integrity-oracle/backend/migrations/0028_subjects.sql` (`subjects`,
+`subject_nonces`). Signing/verification primitives live in
+`integrity-sdk/integrity_sdk/identity/`; the Rust port is
+`integrity-oracle/backend/src/subjects.rs`.
+
+Routes (identical request/response shapes and status codes in both oracles):
+
+- `POST /v1/subject/challenge` — `{subject?, audience?, ttl_secs?}` (defaults:
+  audience `integrity:oracle:register`, ttl 120, allowed 1–600) →
+  `{nonce, audience, issued_at, expires_at}`. Nonces are server-issued, bound to
+  one audience, and consumed exactly once by an atomic `DELETE`.
+- `POST /v1/subject/register` — `{envelope}` where the envelope is a signed
+  `identity.register` envelope (`integrity.identity.envelope.v2`, audience
+  `integrity:oracle:register`) whose body carries the subject, its key list
+  (≥1 `subject`-role key), a non-zero 32-byte hex `memory_root`, `memory_epoch`,
+  and an optional `guardian` DID. → `201` with
+  `{subject, version, guardian, memory_root, memory_epoch, document}`;
+  re-registering the identical document is idempotent (`200`, no nonce spent);
+  a different document for the same subject is `409`.
+- `GET /v1/subject/{subject}` — resolve to the same record shape; unknown → `404`.
+- `POST /v1/subject/{subject}/rotate` — `{envelope}` signed `identity.rotate`
+  envelope (audience `integrity:identity-document`) naming `prev_digest`
+  (`sha256:<hex>` over the JCS canonical document). Verify first, then consume
+  the nonce, then persist — a bad-nonce rotation must not mutate the document.
+  The last valid `subject`-role key cannot be revoked by a routine rotation.
+
+Errors use the shared `{"error": "<message>"}` body: proof/envelope rejection
+`401`, nonce unknown/expired/wrong-audience/replayed `409`, identity conflict
+`409`, unknown subject `404`, malformed challenge request `400`. Registration is
+permissionless (no registrar, no gas); the non-zero memory root is the gate. This
+tier is oracle-verified, not chain-verified: on-chain anchoring of the memory
+root is a separate, higher trust tier and is not checked here.
 
 ### 6.4 `EHRGate` authority resolution (was: one immutable global registry)
 

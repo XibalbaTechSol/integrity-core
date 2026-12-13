@@ -249,6 +249,7 @@ async def get_leaderboard(
 
 @router.get("/api/v1/benchmarks")
 @router.get("/v1/ais/benchmarks")
+@router.get("/v1/benchmarks")
 async def get_benchmarks(
     state: AppState = Depends(get_state),
 ) -> dict[str, Any]:

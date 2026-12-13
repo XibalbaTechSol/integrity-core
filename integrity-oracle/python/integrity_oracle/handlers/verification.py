@@ -72,6 +72,7 @@ class KycVerifyRequest(BaseModel):
 
 @router.post("/api/v1/agents/{did}/verifications/dns/challenge")
 @router.post("/v1/agent/{did}/verification/dns/challenge")
+@router.post("/v1/agent/{did}/verify/dns/challenge")
 async def request_dns_challenge(
     did: str,
     req: DnsChallengeRequest,
@@ -113,6 +114,7 @@ async def request_dns_challenge(
 
 @router.post("/api/v1/agents/{did}/verifications/dns/verify")
 @router.post("/v1/agent/{did}/verification/dns")
+@router.post("/v1/agent/{did}/verify/dns")
 async def verify_dns(
     did: str,
     req: DnsVerifyRequest,
@@ -172,6 +174,7 @@ async def verify_dns(
 
 @router.post("/api/v1/agents/{did}/verifications/github/challenge")
 @router.post("/v1/agent/{did}/verification/github/challenge")
+@router.post("/v1/agent/{did}/verify/github/challenge")
 async def request_github_challenge(
     did: str,
     req: GithubChallengeRequest,
@@ -205,6 +208,7 @@ async def request_github_challenge(
 
 @router.post("/api/v1/agents/{did}/verifications/kyc")
 @router.post("/v1/agent/{did}/verification/kyc")
+@router.post("/v1/agent/{did}/verify/kyc")
 async def verify_kyc(
     did: str,
     req: KycVerifyRequest,
@@ -241,6 +245,7 @@ async def verify_kyc(
 
 @router.get("/api/v1/agents/{did}/verifications")
 @router.get("/v1/agent/{did}/verifications")
+@router.get("/v1/agent/{did}/verify")
 async def get_verifications(
     did: str,
     state: AppState = Depends(get_state),

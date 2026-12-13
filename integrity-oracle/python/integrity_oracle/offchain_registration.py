@@ -20,6 +20,9 @@ from integrity_oracle.crypto.suites import (
 
 DOMAIN = "integrity.agent.register.offchain.v1"
 MODULAR_DOMAIN = "integrity.agent.register.offchain.v2"
+# Domain tag for the POST /v1/xns/claim proof; the signed statement also binds the
+# claimed handle, so a proof cannot be replayed for a different handle.
+XNS_CLAIM_DOMAIN = "integrity.xns.claim.v1"
 DID_PREFIX = "did:integrity:"
 MAX_SKEW_SECS = 300
 OFFCHAIN_TIER = 1
@@ -147,6 +150,37 @@ def modular_signing_message(did: str, pubkey_multibase: str, timestamp: int) -> 
     )
 
 
+def xns_claim_signing_message(
+    agent_id: str, handle: str, pubkey_hex: str, timestamp: int
+) -> bytes:
+    """The exact bytes an XNS-claim client signs (Ed25519 form)."""
+    return canonical_json_bytes(
+        {
+            "agent_id": agent_id,
+            "domain": XNS_CLAIM_DOMAIN,
+            "ed25519_pubkey_hex": normalize_hex(pubkey_hex),
+            "handle": handle,
+            "timestamp": timestamp,
+        }
+    )
+
+
+def xns_claim_modular_signing_message(
+    agent_id: str, handle: str, pubkey_multibase: str, timestamp: int
+) -> bytes:
+    """The exact bytes a modular-suite XNS-claim client signs (same domain; the
+    pubkey field name distinguishes the two encodings)."""
+    return canonical_json_bytes(
+        {
+            "agent_id": agent_id,
+            "domain": XNS_CLAIM_DOMAIN,
+            "handle": handle,
+            "pubkey_multibase": pubkey_multibase,
+            "timestamp": timestamp,
+        }
+    )
+
+
 def verify_proof(
     did: str,
     pubkey_hex: str,
@@ -155,6 +189,35 @@ def verify_proof(
     now: int | None = None,
 ) -> bytes:
     """Verifies an off-chain registration proof and returns raw 32-byte pubkey."""
+    return _verify_proof_over(
+        did, pubkey_hex, timestamp, signature_hex, now,
+        signing_message(did, pubkey_hex, timestamp),
+    )
+
+
+def verify_xns_claim_proof(
+    agent_id: str,
+    handle: str,
+    pubkey_hex: str,
+    timestamp: int,
+    signature_hex: str,
+    now: int | None = None,
+) -> bytes:
+    """Verifies an Ed25519 XNS claim proof over the handle-binding statement."""
+    return _verify_proof_over(
+        agent_id, pubkey_hex, timestamp, signature_hex, now,
+        xns_claim_signing_message(agent_id, handle, pubkey_hex, timestamp),
+    )
+
+
+def _verify_proof_over(
+    did: str,
+    pubkey_hex: str,
+    timestamp: int,
+    signature_hex: str,
+    now: int | None,
+    msg: bytes,
+) -> bytes:
     if now is None:
         now = int(time.time())
 
@@ -180,7 +243,6 @@ def verify_proof(
     if abs(now - timestamp) > MAX_SKEW_SECS:
         raise StaleError(f"timestamp is outside the accepted {MAX_SKEW_SECS}s window")
 
-    msg = signing_message(did, pubkey_norm, timestamp)
     try:
         valid = verify_ed25519_signature(msg, signature_hex, pubkey_norm)
         if not valid:
@@ -198,6 +260,35 @@ def verify_modular_proof(
     now: int | None = None,
 ) -> bytes:
     """Verifies a modular-suite off-chain registration proof."""
+    return _verify_modular_proof_over(
+        did, pubkey_multibase, timestamp, signature_hex, now,
+        modular_signing_message(did, pubkey_multibase, timestamp),
+    )
+
+
+def verify_xns_claim_modular_proof(
+    agent_id: str,
+    handle: str,
+    pubkey_multibase: str,
+    timestamp: int,
+    signature_hex: str,
+    now: int | None = None,
+) -> bytes:
+    """Verifies a modular-suite XNS claim proof over the handle-binding statement."""
+    return _verify_modular_proof_over(
+        agent_id, pubkey_multibase, timestamp, signature_hex, now,
+        xns_claim_modular_signing_message(agent_id, handle, pubkey_multibase, timestamp),
+    )
+
+
+def _verify_modular_proof_over(
+    did: str,
+    pubkey_multibase: str,
+    timestamp: int,
+    signature_hex: str,
+    now: int | None,
+    message: bytes,
+) -> bytes:
     if now is None:
         now = int(time.time())
 
@@ -226,7 +317,6 @@ def verify_modular_proof(
     except ValueError as e:
         raise MalformedSignatureError("signature hex is invalid") from e
 
-    message = modular_signing_message(did, pubkey_multibase, timestamp)
     try:
         valid = verify_raw(suite, raw_pubkey, message, sig_bytes)
         if not valid:

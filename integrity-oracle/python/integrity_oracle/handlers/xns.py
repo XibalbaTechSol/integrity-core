@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any, Optional
 from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel
@@ -9,9 +10,21 @@ from pydantic import BaseModel
 from integrity_oracle import db
 from integrity_oracle.error import (
     BadRequestError,
+    ClaimProofRejectedError,
     HandleNotFoundError,
     HandleTakenError,
     IdentityConflictError,
+)
+from integrity_oracle.offchain_registration import (
+    BadSignatureError,
+    DidKeyMismatchError,
+    MalformedDidError,
+    MalformedPubkeyError,
+    MalformedSignatureError,
+    ProofError,
+    StaleError,
+    verify_xns_claim_modular_proof,
+    verify_xns_claim_proof,
 )
 from integrity_oracle.handlers.agents import validate_xns_handle
 from integrity_oracle.state import AppState, get_state
@@ -34,8 +47,51 @@ class XnsHandleResolveDto(BaseModel):
 
 
 class ClaimXnsHandleRequest(BaseModel):
+    # agent_id is a did:integrity:<fingerprint> whose key signs the claim proof.
     agent_id: str
     handle: str
+    # One of ed25519_pubkey_hex / pubkey_multibase is required, plus timestamp and
+    # signature over the integrity.xns.claim.v1 canonical statement. Optional in the
+    # schema so a missing proof is a 401, not a 422 (mirrors the Rust oracle).
+    ed25519_pubkey_hex: Optional[str] = None
+    pubkey_multibase: Optional[str] = None
+    timestamp: Optional[int] = None
+    signature: Optional[str] = None
+
+
+def verify_xns_claim_request(req: ClaimXnsHandleRequest, now: int) -> None:
+    """Authenticate a claim before any DB read/write (mirrors Rust
+    `verify_xns_claim_request`): missing proof 401, malformed encoding 400,
+    wrong signer / DID-key mismatch / stale timestamp 401."""
+
+    def missing(what: str) -> ClaimProofRejectedError:
+        return ClaimProofRejectedError(
+            f"missing {what}: a signed integrity.xns.claim.v1 proof is required"
+        )
+
+    if req.timestamp is None:
+        raise missing("timestamp")
+    if not req.signature:
+        raise missing("signature")
+    try:
+        if req.pubkey_multibase:
+            verify_xns_claim_modular_proof(
+                req.agent_id, req.handle, req.pubkey_multibase,
+                req.timestamp, req.signature, now=now,
+            )
+        elif req.ed25519_pubkey_hex:
+            verify_xns_claim_proof(
+                req.agent_id, req.handle, req.ed25519_pubkey_hex,
+                req.timestamp, req.signature, now=now,
+            )
+        else:
+            raise missing("ed25519_pubkey_hex/pubkey_multibase")
+    except (MalformedDidError, MalformedPubkeyError, MalformedSignatureError) as e:
+        raise BadRequestError(str(e)) from e
+    except (DidKeyMismatchError, BadSignatureError, StaleError) as e:
+        raise ClaimProofRejectedError(str(e)) from e
+    except ProofError as e:  # defensive: unknown proof failure still fails closed
+        raise ClaimProofRejectedError(str(e)) from e
 
 
 class XnsHandleDto(BaseModel):
@@ -105,6 +161,7 @@ async def xns_claim_endpoint(
     state: AppState = Depends(get_state),
 ) -> XnsHandleDto:
     validate_xns_handle(req.handle)
+    verify_xns_claim_request(req, int(time.time()))
     existing_for_agent = await db.get_xns_handle_for_agent(state.pool, req.agent_id)
     if existing_for_agent and existing_for_agent != req.handle:
         raise IdentityConflictError("agent already holds a different XNS handle")

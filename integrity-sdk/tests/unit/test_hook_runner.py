@@ -102,6 +102,43 @@ def test_evaluate_pre_tool_use_never_sends_raw_tool_input(profile_root, monkeypa
     assert "intended_state_hash" in captured["commitment"]
 
 
+def test_evaluate_pre_tool_use_commitment_carries_real_aos_fields(profile_root, monkeypatch):
+    # Regression: the hook used to supply no trace_id/span_id/rationale and the
+    # hook subprocess has no active AOS span, so bcc_middleware's AOS gate
+    # denied every claude_tool: commitment. The commitment must now carry
+    # well-formed invocation trace/span IDs and a truthful declared rationale
+    # naming the gated tool -- not a fabricated agent thought.
+    import re
+
+    from integrity_sdk import bcc
+
+    captured = {}
+
+    def fake_submit(commitment, url):
+        captured["commitment"] = commitment
+        return {"authorized": True}
+
+    monkeypatch.setattr(hook_runner.bcc, "submit_commitment", fake_submit)
+    hook_runner.evaluate_pre_tool_use(
+        {"tool_name": "Bash", "tool_input": {"command": "echo hi"}},
+        gate="bcc",
+        profile_root=profile_root,
+        chain_id=1,
+        verifying_contract="0x0000000000000000000000000000000000000000",
+    )
+    commitment = captured["commitment"]
+    assert re.fullmatch(r"[0-9a-f]{32}", commitment["trace_id"])
+    assert int(commitment["trace_id"], 16) != 0
+    assert re.fullmatch(r"[0-9a-f]{16}", commitment["span_id"])
+    assert int(commitment["span_id"], 16) != 0
+    assert "Bash" in commitment["intent_rationale"]
+    assert len(commitment["intent_rationale"]) >= 15
+    assert "no agent rationale was provided" in commitment["intent_rationale"]
+    # Legacy alias retained, equal-valued; rationale is inside the signature.
+    assert commitment["agent_thought"] == commitment["intent_rationale"]
+    assert bcc.verify_bcc_commitment(commitment)
+
+
 def test_record_memory_event_rejects_unsupported_memory():
     with pytest.raises(hook_runner.HookRunnerError, match="unsupported memory target"):
         hook_runner.record_memory_event({}, memory="other", cortex_url="http://x", token="t", event_name="e")

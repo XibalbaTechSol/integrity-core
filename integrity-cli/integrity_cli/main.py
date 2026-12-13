@@ -44,7 +44,7 @@ from .config import get_auth_token, load_config, set_config_value
 from integrity_sdk.did import Keypair
 from integrity_sdk import registration_onchain
 from integrity_sdk.registration_offchain import OffchainRegistrationError, register_offchain
-from integrity_sdk.xns import XnsAvailabilityError, check_handle_availability
+from integrity_sdk.xns import XnsAvailabilityError, build_claim_request, check_handle_availability
 
 # Load a local .env (if present) into os.environ *without* overriding
 # variables the shell already set -- env vars set directly in the shell
@@ -1103,14 +1103,31 @@ def _onchain_handle_write(
 
 
 def _directory_claim(
-    rep: output.Reporter, agent_id: str, handle: str, oracle_url: Optional[str]
+    rep: output.Reporter, identity_name: str, agent_id: str, handle: str,
+    oracle_url: Optional[str],
 ) -> dict[str, Any]:
-    """`POST /v1/xns/claim`: Oracle's own handle directory. No wallet, no gas, no RPC."""
+    """`POST /v1/xns/claim`: Oracle's own handle directory. No wallet, no gas, no RPC.
+
+    The Oracle requires a signed `integrity.xns.claim.v1` proof, so the local identity
+    must control `agent_id`; claiming for an identity whose key we don't hold fails
+    here, before any request, rather than at the Oracle with a 401.
+    """
     oracle_url = oracle_url or config.get_config_value("ORACLE_URL")
     try:
-        result = IntegrityClient(base_url=oracle_url).post(
-            "/v1/xns/claim", json_data={"agent_id": agent_id, "handle": handle}
+        keypair = identity.load_keypair(identity_name)
+    except (FileNotFoundError, TypeError, ValueError) as e:
+        rep.fail(output.EXIT_NO, str(e), code="NO_IDENTITY")
+    try:
+        body = build_claim_request(agent_id, handle, keypair)
+    except ValueError:
+        rep.fail(
+            output.EXIT_NO,
+            f"identity '{identity_name}' does not control {agent_id}; "
+            "a handle can only be claimed by the identity that owns the DID",
+            code="IDENTITY_MISMATCH",
         )
+    try:
+        result = IntegrityClient(base_url=oracle_url).post("/v1/xns/claim", json_data=body)
     except ApiError as e:
         rep.fail(
             output.EXIT_UNVERIFIED if e.unverified else output.EXIT_NO,
@@ -1159,7 +1176,7 @@ def xns_register(
         rep.info(f"[dim]tx: {doc['tx']}[/dim]")
     else:
         did = _identity_did(rep, identity_name)
-        doc = _directory_claim(rep, did, handle, oracle_url)
+        doc = _directory_claim(rep, identity_name, did, handle, oracle_url)
         rep.info(f"[bold green]Claimed[/bold green] '{doc['handle']}' for {doc['agent_id']} (Oracle directory)")
     rep.result(doc)
 
@@ -1290,22 +1307,26 @@ def xns_release(
 
 
 # `handle register` (default) and `handle claim` write Oracle's own `xns_handles` directory
-# (integrity-oracle migration 0022): no wallet, no gas. That is the mandatory, primary handle
+# (integrity-oracle migration 0022): no wallet, no gas, but the claim is signed with the
+# identity key (`integrity.xns.claim.v1` proof) -- the Oracle rejects unsigned claims. That is the mandatory, primary handle
 # every agent gets; on-chain listing (`--onchain`) is separate and optional. The Oracle refuses
 # a claim the on-chain namespace already holds for another agent (409), and fails closed (503)
 # when it cannot check; `handle available` reports both namespaces.
 
 @handle_app.command("claim")
 def xns_claim(
-    agent_id: str = typer.Argument(..., help="Agent DID (or bare agent_id) claiming this handle"),
+    agent_id: str = typer.Argument(..., help="Agent DID claiming this handle (must be controlled by --identity)"),
     handle: str = typer.Argument(..., help="Handle to claim"),
+    identity_name: str = typer.Option("default", "--identity", help="Local identity whose key signs the claim"),
     oracle_url: Optional[str] = _ORACLE_URL_OPTION,
     json_output: bool = typer.Option(False, "--json", help=output.JSON_OPTION_HELP),
 ):
-    """Operator form of `handle register`: claim a directory handle for ANY agent DID, e.g. one
-    registered before handles existed. For your own identity, use `handle register`."""
+    """Claim a directory handle for an explicit agent DID, e.g. one registered before
+    handles existed. The claim is signed, so `--identity` must control that DID --
+    handles can no longer be claimed for arbitrary agents. For your own identity,
+    `handle register` is the shorter form."""
     rep = _handle_reporter("claim", json_output)
-    doc = _directory_claim(rep, agent_id, handle, oracle_url)
+    doc = _directory_claim(rep, identity_name, agent_id, handle, oracle_url)
     rep.info(f"[bold green]Claimed[/bold green] '{doc['handle']}' for {doc['agent_id']}")
     rep.result(doc)
 

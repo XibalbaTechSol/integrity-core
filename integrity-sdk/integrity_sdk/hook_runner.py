@@ -31,6 +31,7 @@ import argparse
 import hashlib
 import json
 import os
+import secrets
 import socket
 import sys
 from pathlib import Path
@@ -245,6 +246,47 @@ def _evaluate_shield(
     return result
 
 
+def _mint_hex_id(byte_count: int) -> str:
+    """A fresh non-zero W3C trace/span ID (32 hex chars for 16 bytes, 16 for 8)."""
+    while True:
+        value = secrets.token_hex(byte_count)
+        if int(value, 16) != 0:
+            return value
+
+
+def hook_aos_fields(tool_name: str) -> dict[str, str]:
+    """Real AOS fields for one PreToolUse hook invocation.
+
+    The hook subprocess normally has no active AOS span, so without this the
+    commitment's trace_id/span_id/intent_rationale are all null and
+    bcc_middleware's AOS gate denies every ``claude_tool:`` commitment. An
+    ambient AOS context, when one genuinely exists, is reused as-is;
+    otherwise fresh trace/span IDs are minted for this hook invocation
+    itself. The declared rationale states exactly what the hook knows -- that
+    it is gating this tool call, and that no agent rationale reached it. It
+    must never be dressed up as the agent's own thought: fabricating one
+    would violate this repository's no-silent-mocks rule.
+    """
+    try:
+        from .telemetry.aos_span import get_current_aos_context
+
+        aos_ctx = get_current_aos_context()
+    except Exception:  # noqa: BLE001 -- telemetry is best-effort, never a gate
+        aos_ctx = {}
+
+    rationale = aos_ctx.get("intent_rationale") or aos_ctx.get("agent_thought")
+    if not rationale:
+        rationale = (
+            f"PreToolUse hook gating {tool_name or 'unnamed'} tool call before "
+            "execution; no agent rationale was provided to the hook."
+        )
+    return {
+        "trace_id": aos_ctx.get("trace_id") or _mint_hex_id(16),
+        "span_id": aos_ctx.get("span_id") or _mint_hex_id(8),
+        "intent_rationale": rationale,
+    }
+
+
 def evaluate_pre_tool_use(
     payload: Mapping[str, Any],
     *,
@@ -301,6 +343,7 @@ def evaluate_pre_tool_use(
         keypair=keypair,
         chain_id=chain_id,
         verifying_contract=verifying_contract,
+        **hook_aos_fields(tool_name),
     )
 
     try:

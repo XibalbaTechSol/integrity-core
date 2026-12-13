@@ -2,7 +2,7 @@
 title: Xibalba Solutions Enterprise & Commercial Operations
 acronyms: [AIS, BCC, DID, EDR]
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-12-13
 type: concept
 tags: [architecture, ecosystem, governance, operations]
 confidence: high
@@ -21,6 +21,7 @@ Xibalba Solutions LLC is the commercial parent organization and engineering auth
 
 - [Corporate Identity & Executive Communications](#corporate-identity-executive-communications)
 - [The Three Commercial Pillars](#the-three-commercial-pillars)
+- [Flagship Pilot](#flagship-pilot)
 - [Invariant Authority & Separation of Concerns](#invariant-authority-separation-of-concerns)
 
 ## Corporate Identity & Executive Communications
@@ -50,6 +51,13 @@ Xibalba Solutions LLC operates across three synergistic software and infrastruct
    - *"The EDR detects and acts; Shield proves who authorized it."*
    - Integrates Linux kernel eBPF sensors, cgroup containment, and vendor-neutral EDR connectors with cryptographically signed action receipts.
    - Public Landing & Console: [xibalba-shield](https://xibalba-shield.onrender.com)
+
+## Flagship Pilot
+
+**Personal Care Agency OS** is the flagship regulated-industry pilot (Wisconsin
+Medicaid personal care agencies), applying Integrity policy packs to EVV, RN
+supervision, prior authorization, and billing safeguards. It is a private pilot,
+not a public repository.
 
 ## Invariant Authority & Separation of Concerns
 

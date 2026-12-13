@@ -2,7 +2,7 @@
 title: AIS API — Versioned Wire Spec
 acronyms: [AIS]
 created: 2026-07-11
-updated: 2026-09-15
+updated: 2026-12-13
 type: concept
 tags: [metrics, sdk, infrastructure]
 confidence: high
@@ -71,7 +71,7 @@ where "generated, not hand-authored" has a narrow, documented exception.
 - `verification_tier` shipped marked RESERVED, then updated same-day when
   [the verification-tier gate](identity-ceiling.md) went from 0%- to
   partially-enforced — see that page and [bcc_middleware](../entities/bcc_middleware.md).
-- `A2ACapitalPool` has no read endpoint yet — deferred as additive future
+- `A2ACapitalPool` was removed with the markets cut; no read endpoint exists or is planned in this repo (formerly deferred as additive future
   surface, not a v1 blocker.
 
 Related: [AIS](ais.md), [BCC](bcc.md), [Identity Ceiling & Verification

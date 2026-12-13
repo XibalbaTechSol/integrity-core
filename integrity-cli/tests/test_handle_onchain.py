@@ -1,7 +1,7 @@
 """Registration v3 Phase 4, PR 4.1: `handle` writes are directory-first; on-chain is opt-in.
 
 - `handle register H` claims H in the Oracle directory for the identity's DID: one HTTP call,
-  no wallet, no RPC.
+  no wallet, no RPC, signed with the identity key (`integrity.xns.claim.v1` proof).
 - `--onchain` does the XNS write, through the actor that the v3 `AgentRegistry` binds to the DID
   (`resolveDID(did).actor`), never the legacy Oracle `primitives.sovereign_agent` cache, which
   v3 agents never get.
@@ -109,7 +109,20 @@ def test_handle_register_default_is_directory_only(monkeypatch, did, httpx_mock)
     assert result.exit_code == 0, result.output
     requests = httpx_mock.get_requests()
     assert len(requests) == 1
-    assert json.loads(requests[0].content) == {"agent_id": did, "handle": "atlas"}
+    body = json.loads(requests[0].content)
+    assert body["agent_id"] == did and body["handle"] == "atlas"
+    # Signed claim proof: pubkey + timestamp + a signature that verifies over the
+    # integrity.xns.claim.v1 statement binding this DID and handle.
+    from integrity_sdk import did as did_mod
+    from integrity_sdk.xns import claim_signing_message
+
+    kp = identity.load_keypair("default")
+    assert body["ed25519_pubkey_hex"] == kp.public_bytes().hex()
+    assert did_mod.verify_signature(
+        kp.public_bytes(),
+        claim_signing_message(did, "atlas", body["ed25519_pubkey_hex"], body["timestamp"]),
+        bytes.fromhex(body["signature"]),
+    )
 
 
 def test_handle_register_default_json(did, httpx_mock):
@@ -205,3 +218,26 @@ def test_onchain_only_commands_require_bound_actor(monkeypatch, tmp_path, did, c
     result = runner.invoke(app, ["handle", cmd, "atlas", "--onchain", "--deployments-file", _deployments(tmp_path)])
     assert result.exit_code == 1
     assert "no bound actor" in result.output
+
+
+# --------------------------------------------------------------------------
+# handle claim: signed, only for a DID the local identity controls
+# --------------------------------------------------------------------------
+
+def test_handle_claim_signs_for_own_did(did, httpx_mock):
+    httpx_mock.add_response(
+        method="POST", url=f"{ORACLE}/v1/xns/claim",
+        json={"agent_id": did, "handle": "atlas"},
+    )
+    result = runner.invoke(app, ["handle", "claim", did, "atlas"])
+    assert result.exit_code == 0, result.output
+    body = json.loads(httpx_mock.get_requests()[0].content)
+    assert body["agent_id"] == did and body["handle"] == "atlas" and body["signature"]
+
+
+def test_handle_claim_for_other_agent_refused_without_request(did, httpx_mock):
+    other = "did:integrity:" + "ab" * 32
+    result = runner.invoke(app, ["handle", "claim", other, "atlas"])
+    assert result.exit_code == 1
+    assert "does not control" in result.output
+    assert httpx_mock.get_requests() == []

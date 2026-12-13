@@ -2,12 +2,12 @@
 title: Repository Implementation Plans & Implementation Ledger
 acronyms: [AIS, BCC, DID, EDR, WASM]
 created: 2026-08-06
-updated: 2026-11-07
+updated: 2026-12-13
 type: architecture
 tags: [infrastructure, planning, roadmap, documentation]
 confidence: high
 source_files:
-  - docs/EXECUTION_PLAN.md
+  - docs/archive/2026-historical/EXECUTION_PLAN.md
   - docs/DOCUMENT_STATUS.yaml
   - STATUS.md
   - ECOSYSTEM.md
@@ -71,7 +71,7 @@ flowchart TD
     end
 
     subgraph Console["integrity-console (Operator Window)"]
-        UI["integrity-dashboard<br/>(React · Vite · Tailwind)"]
+        UI["integrity-console (separate repo)<br/>(React · Vite · Tailwind)"]
         UAPI["integrity-userapi<br/>(FastAPI · Accounts)"]
         UI --> UAPI
     end
@@ -88,8 +88,8 @@ flowchart TD
 ### 1. `integrity-core` (Physics Engine & AI Agent Control Layer)
 - [x] **Autonomous Integrity Score (AIS) Reward Loop:** Repositioned as the native reinforcement learning reward function ($R_{\text{total}} = R_{\text{task}} + \lambda \cdot \text{AIS}$).
 - [x] **Developer Policy Packs (`integrity.pack/1`):** Complete signed policy pack system (`packs/base`, `packs/bcc`, `packs/hipaa`) with Ed25519 hash-bound manifests.
-- [x] **Dual Policy Engine:** High-performance pre-execution evaluation supporting both dedicated local OPA and sub-millisecond in-process WASM engine.
-- [x] **Supabase State Migration:** Phases 0–6 completed, establishing unified, production-grade cloud persistence with TimescaleDB compatibility shim.
+- [x] **Dual Policy Engine:** High-performance pre-execution evaluation supporting both dedicated local OPA and in-process WASM engine (latency unbenchmarked).
+- [x] **Supabase State Migration:** Phases 0–6 completed, establishing unified, pilot cloud persistence with TimescaleDB compatibility shim.
 - [x] **Oracle Deployment on Render:** Live at [`https://integrity-oracle.onrender.com`](https://integrity-oracle.onrender.com) with automated health probes and OTel telemetry ingestion.
 - [x] **Sovereign Identity Primitives:** `SovereignAgent`, `XibalbaAgentRegistry`, `StateAnchor`, `AgentPrimitivesFactory`, and `AgentAuthorityResolver` fully verified in Foundry suite (209/209 passing).
 - [ ] **Mainnet Readiness (ADR-0002):** Deployment of multi-sig governance roles, automated slasher escalation, and Base Mainnet contract verification.

@@ -35,6 +35,11 @@ use crate::crypto::{
 
 pub const DOMAIN: &str = "integrity.agent.register.offchain.v1";
 pub const MODULAR_DOMAIN: &str = "integrity.agent.register.offchain.v2";
+/// Domain tag for the `POST /v1/xns/claim` proof of possession. The signed statement
+/// additionally binds the claimed `handle`, so a proof cannot be replayed for a
+/// different handle (and the distinct domain stops a registration proof being
+/// replayed as a claim, or vice versa).
+pub const XNS_CLAIM_DOMAIN: &str = "integrity.xns.claim.v1";
 pub const DID_PREFIX: &str = "did:integrity:";
 /// Accepted clock skew, either direction. Five minutes matches common signed-request
 /// practice and tolerates an unsynchronised laptop clock.
@@ -84,6 +89,40 @@ pub fn modular_signing_message(did: &str, pubkey_multibase: &str, timestamp: i64
     }))
 }
 
+/// The exact bytes an XNS-claim client signs (Ed25519 form). `agent_id` is the DID
+/// being claimed for; the handle is inside the signed payload.
+pub fn xns_claim_signing_message(
+    agent_id: &str,
+    handle: &str,
+    pubkey_hex: &str,
+    timestamp: i64,
+) -> Vec<u8> {
+    canonical_json_bytes(&json!({
+        "agent_id": agent_id,
+        "domain": XNS_CLAIM_DOMAIN,
+        "ed25519_pubkey_hex": normalize_hex(pubkey_hex),
+        "handle": handle,
+        "timestamp": timestamp,
+    }))
+}
+
+/// The exact bytes a modular-suite XNS-claim client signs (`pubkey_multibase` form,
+/// same domain; the pubkey field name is what distinguishes the two encodings).
+pub fn xns_claim_modular_signing_message(
+    agent_id: &str,
+    handle: &str,
+    pubkey_multibase: &str,
+    timestamp: i64,
+) -> Vec<u8> {
+    canonical_json_bytes(&json!({
+        "agent_id": agent_id,
+        "domain": XNS_CLAIM_DOMAIN,
+        "handle": handle,
+        "pubkey_multibase": pubkey_multibase,
+        "timestamp": timestamp,
+    }))
+}
+
 /// Verifies a modular-suite off-chain registration proof (`ml-dsa-44`/`65`/`87`,
 /// `hybrid-ed25519-ml-dsa-65`, or `ed25519` multibase) and returns the bytes to persist
 /// in `agents.ed25519_pubkey` (32 raw bytes for Ed25519; multicodec-prefixed bytes for PQC/hybrid).
@@ -93,6 +132,32 @@ pub fn verify_modular_proof(
     timestamp: i64,
     signature_hex: &str,
     now: i64,
+) -> Result<Vec<u8>, ProofError> {
+    let message = modular_signing_message(did, pubkey_multibase, timestamp);
+    verify_modular_proof_over(did, pubkey_multibase, timestamp, signature_hex, now, &message)
+}
+
+/// Verifies a modular-suite XNS claim proof: same DID/key/freshness checks as
+/// registration, over the handle-binding claim statement.
+pub fn verify_xns_claim_modular_proof(
+    agent_id: &str,
+    handle: &str,
+    pubkey_multibase: &str,
+    timestamp: i64,
+    signature_hex: &str,
+    now: i64,
+) -> Result<Vec<u8>, ProofError> {
+    let message = xns_claim_modular_signing_message(agent_id, handle, pubkey_multibase, timestamp);
+    verify_modular_proof_over(agent_id, pubkey_multibase, timestamp, signature_hex, now, &message)
+}
+
+fn verify_modular_proof_over(
+    did: &str,
+    pubkey_multibase: &str,
+    timestamp: i64,
+    signature_hex: &str,
+    now: i64,
+    message: &[u8],
 ) -> Result<Vec<u8>, ProofError> {
     let fingerprint = did.strip_prefix(DID_PREFIX).ok_or(ProofError::MalformedDid)?;
     if fingerprint.len() != 64
@@ -114,8 +179,7 @@ pub fn verify_modular_proof(
 
     let sig_norm = normalize_hex(signature_hex);
     let sig_bytes = hex::decode(&sig_norm).map_err(|_| ProofError::MalformedSignature)?;
-    let message = modular_signing_message(did, pubkey_multibase, timestamp);
-    match verify_raw(suite, &raw_pubkey, &message, &sig_bytes) {
+    match verify_raw(suite, &raw_pubkey, message, &sig_bytes) {
         Ok(true) => Ok(if suite == SuiteKind::Ed25519 {
             raw_pubkey
         } else {
@@ -135,6 +199,32 @@ pub fn verify_proof(
     timestamp: i64,
     signature_hex: &str,
     now: i64,
+) -> Result<Vec<u8>, ProofError> {
+    let message = signing_message(did, pubkey_hex, timestamp);
+    verify_proof_over(did, pubkey_hex, timestamp, signature_hex, now, &message)
+}
+
+/// Verifies an Ed25519 XNS claim proof: same DID/key/freshness checks as
+/// registration, over the handle-binding claim statement.
+pub fn verify_xns_claim_proof(
+    agent_id: &str,
+    handle: &str,
+    pubkey_hex: &str,
+    timestamp: i64,
+    signature_hex: &str,
+    now: i64,
+) -> Result<Vec<u8>, ProofError> {
+    let message = xns_claim_signing_message(agent_id, handle, pubkey_hex, timestamp);
+    verify_proof_over(agent_id, pubkey_hex, timestamp, signature_hex, now, &message)
+}
+
+fn verify_proof_over(
+    did: &str,
+    pubkey_hex: &str,
+    timestamp: i64,
+    signature_hex: &str,
+    now: i64,
+    message: &[u8],
 ) -> Result<Vec<u8>, ProofError> {
     let fingerprint = did.strip_prefix(DID_PREFIX).ok_or(ProofError::MalformedDid)?;
     if fingerprint.len() != 64
@@ -156,8 +246,7 @@ pub fn verify_proof(
         return Err(ProofError::Stale);
     }
 
-    let message = signing_message(did, &pubkey_norm, timestamp);
-    match verify_ed25519_signature(&message, signature_hex, &pubkey_norm) {
+    match verify_ed25519_signature(message, signature_hex, &pubkey_norm) {
         Ok(true) => Ok(pubkey),
         Ok(false) => Err(ProofError::BadSignature),
         // The pubkey already decoded to 32 bytes above, so an error here is the signature
@@ -272,6 +361,69 @@ mod tests {
         ));
         // Pin the concrete key so the Python test can assert the same bytes.
         assert_eq!(pk, GOLDEN_PUBKEY_SEED7_HEX);
+    }
+
+    fn sign_claim(sk: &SigningKey, did: &str, handle: &str, pk_hex: &str, ts: i64) -> String {
+        hex::encode(sk.sign(&xns_claim_signing_message(did, handle, pk_hex, ts)).to_bytes())
+    }
+
+    #[test]
+    fn xns_claim_valid_proof_accepted() {
+        let (sk, did, pk) = agent(7);
+        let sig = sign_claim(&sk, &did, "atlas", &pk, NOW);
+        assert!(verify_xns_claim_proof(&did, "atlas", &pk, NOW, &sig, NOW).is_ok());
+    }
+
+    #[test]
+    fn xns_claim_rejects_wrong_signer() {
+        let (_, did, pk) = agent(7);
+        let (attacker, _, _) = agent(9);
+        let sig = sign_claim(&attacker, &did, "atlas", &pk, NOW);
+        assert_eq!(
+            verify_xns_claim_proof(&did, "atlas", &pk, NOW, &sig, NOW),
+            Err(ProofError::BadSignature)
+        );
+    }
+
+    #[test]
+    fn xns_claim_rejects_stale_timestamp() {
+        let (sk, did, pk) = agent(7);
+        let ts = NOW - MAX_SKEW_SECS - 1;
+        let sig = sign_claim(&sk, &did, "atlas", &pk, ts);
+        assert_eq!(
+            verify_xns_claim_proof(&did, "atlas", &pk, ts, &sig, NOW),
+            Err(ProofError::Stale)
+        );
+    }
+
+    #[test]
+    fn xns_claim_rejects_proof_for_a_different_handle() {
+        let (sk, did, pk) = agent(7);
+        let sig = sign_claim(&sk, &did, "atlas", &pk, NOW);
+        assert_eq!(
+            verify_xns_claim_proof(&did, "other", &pk, NOW, &sig, NOW),
+            Err(ProofError::BadSignature)
+        );
+    }
+
+    #[test]
+    fn xns_claim_rejects_registration_proof_replay() {
+        let (sk, did, pk) = agent(7);
+        let sig = sign(&sk, &did, &pk, NOW);
+        assert_eq!(
+            verify_xns_claim_proof(&did, "atlas", &pk, NOW, &sig, NOW),
+            Err(ProofError::BadSignature)
+        );
+    }
+
+    #[test]
+    fn xns_claim_signing_message_golden_vector() {
+        let (_, did, pk) = agent(7);
+        let msg =
+            String::from_utf8(xns_claim_signing_message(&did, "atlas", &pk, NOW)).unwrap();
+        assert_eq!(msg, format!(
+            r#"{{"agent_id":"{did}","domain":"integrity.xns.claim.v1","ed25519_pubkey_hex":"{pk}","handle":"atlas","timestamp":1800000000}}"#
+        ));
     }
 
     #[test]

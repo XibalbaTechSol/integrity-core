@@ -8,6 +8,7 @@ use tower_http::trace::TraceLayer;
 
 use crate::handlers;
 use crate::stream;
+use crate::subjects;
 use crate::AppState;
 
 pub fn router(state: AppState) -> Router {
@@ -21,6 +22,14 @@ pub fn router(state: AppState) -> Router {
             post(handlers::register_agent).layer(axum::middleware::from_fn(crate::legacy_access::log_legacy_hit)),
         )
         .route("/v1/agent/register/offchain", post(handlers::register_agent_offchain))
+        // Identity v2 subjects (four role-separated keys, signed envelopes, durable
+        // memory-root gate). Ported from the Python oracle so `integrity init`
+        // registers against this canonical Rust deployment, not only Python.
+        // Schema: migrations/0028_subjects.sql. See subjects.rs.
+        .route("/v1/subject/challenge", post(subjects::issue_challenge))
+        .route("/v1/subject/register", post(subjects::register_subject))
+        .route("/v1/subject/{subject}", get(subjects::resolve_subject))
+        .route("/v1/subject/{subject}/rotate", post(subjects::rotate_subject))
         .route("/v1/agent/{id}", get(handlers::get_agent))
         // Registration v3 on-chain path (PR 4.3). Additive: the legacy /v1/agent/register stays.
         .route("/v1/agent/{id}/onchain/attestation", post(handlers::onchain_attestation))

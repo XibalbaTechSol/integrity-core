@@ -105,7 +105,8 @@ committed `integrity-dashboard/src/deployments.baseSepolia.json` — those
 *always* target real Base Sepolia regardless of local chain config, so an
 agent registered only on a local chain will show real, honest empty states
 on exactly those panels. See
-`docs/wiki/entities/integrity-dashboard.md` for the full per-page
+`docs/archive/2026-12/wiki/entities/integrity-dashboard.md` (archived;
+the dashboard now lives in `integrity-console`) for the full per-page
 breakdown.
 
 **Run it**: `make test-e2e` from the repo root (equivalent to `cd
@@ -121,7 +122,7 @@ install chromium` once.
 *and* the real-data state for every panel where both are reachable, ending
 in a full-page screenshot — reviewed visually before the page is considered
 done, since a test can pass while a layout is visibly broken (this caught
-real bugs; see `docs/wiki/entities/integrity-dashboard.md`). Cover real
+real bugs; see `docs/archive/2026-12/wiki/entities/integrity-dashboard.md`). Cover real
 negative paths too, not just happy paths (a low-AIS agent's market-entry
 control is genuinely disabled by a real on-chain check, a wrong-password
 login genuinely surfaces a real 401, a resolved market's payout genuinely

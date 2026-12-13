@@ -100,6 +100,15 @@ class ProofRejectedError(AppError):
         super().__init__(f"registration proof rejected: {reason}")
 
 
+class ClaimProofRejectedError(AppError):
+    """XNS claim proof missing/refused; same 401 class as ProofRejectedError."""
+
+    status_code = 401
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"xns claim proof rejected: {reason}")
+
+
 class NonceReplayError(AppError):
     status_code = 409
 

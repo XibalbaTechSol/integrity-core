@@ -2,7 +2,7 @@
 title: Behavioral Commitment Chain (BCC)
 acronyms: [BCC]
 created: 2026-07-07
-updated: 2026-11-07
+updated: 2026-12-13
 type: concept
 tags: [compliance, cryptography, control-layer, policy-packs]
 confidence: high
@@ -48,6 +48,8 @@ sequenceDiagram
         Agent->>Oracle: Telemetry (Recorded Denial -> AIS penalty)
     end
 ```
+
+> **Default deployment is observe-only:** shadow mode ON, signed pack OFF (`BCC_POLICY_ENGINE=rego`), receipts OFF unless `BCC_RECEIPT_DIR`+keys set, AIS-zone gate OFF, receipt anchoring OFF. The policy engine itself fails closed; the default stack does not enforce. In-repo packs are unsigned (base/hipaa are one-rule stubs; bcc is the full port) and this repo's CLI has no pack-signing command (delegated to Shield). Middleware nonce/circuit-breaker state is in-memory (restart resets replay protection).
 
 ## Table of contents
 
@@ -101,7 +103,7 @@ The commitment schema is load-bearing across all ecosystem runtimes:
 Once the commitment's cryptographic authenticity is established, the middleware evaluates the intent against active [Policy Packs](../entities/policy-packs.md):
 
 - **Event Matching:** Intent maps to declared event classes (`agent.tool_call`, `network.egress`, `data.mutation`).
-- **High-Performance Engines:** The evaluation runs against the developer's signed `policy.rego` either through a local OPA daemon or an in-process WASM engine in sub-millisecond execution time.
+- **High-Performance Engines:** The evaluation runs against the developer's signed `policy.rego` either through a local OPA daemon or an in-process WASM engine in-process (no benchmark is checked in; treat latency as unmeasured).
 - **Vertical Gating:** If a policy requires healthcare governance (`requires_baa: true`), the middleware executes an on-chain verification against [ComplianceGate](../concepts/compliance-gate.md) and [SmartBAA](../concepts/smart-baa.md).
 
 ---
