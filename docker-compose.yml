@@ -49,7 +49,7 @@ services:
     volumes:
       - ./bcc_middleware/policies:/policies:ro
       - ../xibalba-shield/shield/policies/rego/smb.rego:/shield-policies/selected.rego:ro
-    ports: ["127.0.0.1:8181:8181"]
+    ports: ["127.0.0.1:8182:8181"]
 
   # A DEDICATED OPA for bcc_middleware's signed policy pack. Not the `opa` service above: the SDK's
   # OpaClient owns and replaces every policy under one fixed id prefix, and every gate's pack file is
@@ -200,7 +200,7 @@ services:
       - ${BCC_PACK_CONFIG_DIR:-./bcc_middleware/pack-config}:/pack-config:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    ports: ["127.0.0.1:8000:8000"]
+    ports: ["127.0.0.1:8001:8000"]
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://localhost:8000/health').read()\""]
       interval: 30s

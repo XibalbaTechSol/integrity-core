@@ -496,7 +496,7 @@ def auth_show():
 
 @identity_app.command("new")
 def identity_new(
-    name: str = typer.Option("default", "--name", help="Local identity name (for managing multiple keys)"),
+    name: str = typer.Argument(..., help="Local identity name (for managing multiple keys)"),
     suite: str = typer.Option(
         "ed25519",
         "--suite",
