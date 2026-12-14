@@ -1,0 +1,1 @@
+# Memory CLI Integration\n\nMerged PR #262: `integrity memory add/search` is now live.\n- Scoped by Cortex token (namespace 'self').\n- Supports hybrid/lexical/vector retrieval modes.\n- Verified with 260+ tests.
