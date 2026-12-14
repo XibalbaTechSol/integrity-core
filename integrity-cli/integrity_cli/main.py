@@ -1,3 +1,24 @@
+
+def handle_passport_create(args):
+    """Create and sign a new ERC-8004 Passport."""
+    try:
+        # In a real scenario, we'd load the key from ~/.integrity/did/
+        # Here we use a placeholder for demonstration
+        pm = PassportManager(private_key=args.key)
+        passport = pm.create_passport(
+            did=args.did,
+            tier=int(args.tier),
+            capabilities=args.caps.split(","),
+            metadata={"created_by": "integrity-cli"}
+        )
+        signature = pm.sign_passport(passport)
+        print(f"Passport created for {args.did}")
+        print(f"JSON: {passport.to_json()}")
+        print(f"Signature: {signature}")
+    except Exception as e:
+        print(f"Error: {e}")
+
+from integrity_sdk.passport_manager import PassportManager
 """
 Integrity CLI -- Typer entry point.
 
