@@ -24,6 +24,11 @@ dependencies = [
     "base58>=2.1.0",
     "jcs>=0.2.1",
     "integrity-sdk[wasm]",
+    # Ontology guardrail gate (app/ontology_gate.py): shared xb: vocabulary,
+    # SHACL shapes and SPARQL preconditions. Resolved from the v0.2.0 git tag
+    # via [tool.uv.sources] below so a vocabulary change lands by deliberate
+    # bump, not by branch drift.
+    "xibalba-ontology[shacl]>=0.2.0",
 ]
 
 [dependency-groups]
@@ -42,3 +47,4 @@ testpaths = ["tests"]
 
 [tool.uv.sources]
 integrity-sdk = { path = "../integrity-sdk", editable = true }
+xibalba-ontology = { git = "https://github.com/XibalbaTechSol/xibalba-ontology", rev = "v0.2.0" }

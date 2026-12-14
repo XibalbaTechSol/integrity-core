@@ -1,7 +1,7 @@
 ---
 title: integrity-sdk
 created: 2026-07-07
-updated: 2026-12-13
+updated: 2026-12-14
 type: entity
 tags: [sdk, identity, metrics, infrastructure, policy-packs, control-layer, billing]
 confidence: high
@@ -33,6 +33,8 @@ source_files:
   - integrity-sdk/tests/unit/test_hook_runner.py
   - integrity-sdk/integrity_sdk/memory.py
   - integrity-sdk/integrity_sdk/posttool_report.py
+  - integrity-sdk/integrity_sdk/ontology.py
+  - integrity-sdk/integrity_sdk/harness_hooks.py
   - integrity-sdk/integrity_sdk/agent_runtime.py
   - integrity-sdk/integrity_sdk/did.py
   - integrity-sdk/integrity_sdk/identity_registry.py
@@ -74,6 +76,7 @@ become a self-sovereign, on-chain, reputation-bearing participant.
 - [hookrunner.py: harness PreToolUse gate client (B3; Shield gate added 2026-10-06, B2)](#hookrunner-py-harness-pretooluse-gate-client-b3-shield-gate-added-2026-10-06-b2)
 - [OPA refusals carry OPA's own compiler errors (2026-10-24)](#opa-refusals-carry-opa-s-own-compiler-errors-2026-10-24)
 - [Shared decision-contract vectors (B2 stage 4, 2026-10-11)](#shared-decision-contract-vectors-b2-stage-4-2026-10-11)
+- [Ontology hook projections (2026-12-14, opt-in extra)](#ontology-hook-projections-2026-12-14-opt-in-extra)
 
 ## Dependency boundary
 
@@ -494,3 +497,19 @@ body-reading call reverted, that test fails with the exact string the operator s
 63 hand-written vectors, run by the SDK through `resolve()` (`tests/unit/test_core_decision_vectors.py`), by BCC through
 `PackPolicy.decide_sync`, and by Shield through its engine, so the gates cannot drift apart. Changing a vector is a
 change to the contract surface. See `docs/design/bcc-shared-pack-migration.md`.
+
+## Ontology hook projections (2026-12-14, opt-in extra)
+
+`integrity-sdk[ontology]` adds `integrity_sdk/ontology.py` over the shared
+`xibalba-ontology` v0.2.0 package: a pre-tool hook payload becomes an `xb:ActionProposal`
+graph (hashes only — the bounded-telemetry rule; raw args never enter the graph) that
+`guard_tool_call` validates against the closed shape, raising the one
+`GuardrailViolation` type as the harness bridge's deny signal. Post-tool,
+`lineage_graph_from_hook` emits a PROV-O activity→proposal→result graph as plain
+`prov:Activity` — deliberately not `xb:Span`, because no signature exists hook-side and
+the graph must not claim one. `IntegrityHookAdapter(ontology_tenant_id=…, lineage_sink=…)`
+wires both in; without them the adapter is unchanged. Imports stay lazy: the
+dependency-light core contract (`tests/unit/test_import_hygiene.py`) still passes with
+rdflib/pyshacl absent from every core import. Tool→action-class defaults mirror (not
+replace) bcc_middleware's authoritative `intent_type` map; unlisted tools classify as
+`execute`. Verified: `tests/test_ontology.py`.

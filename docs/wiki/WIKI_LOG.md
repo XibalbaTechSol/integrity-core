@@ -4517,3 +4517,25 @@ signing; SDK resolves AOS context before signing into canonical
 `intent_rationale` and the hook supplies real AOS fields. Tests: cargo
 workspace 308 passed; Python oracle 146; CLI 244; bcc_middleware 490;
 SDK 926 passed (24 pre-existing env errors, missing contracts deps).
+
+## 2026-12-14 — Ontology guardrail gate integrated (xibalba-ontology v0.2.0)
+
+Shared ontology PR (XibalbaTechSol/xibalba-ontology#1) merged + tagged v0.2.0:
+authority/action vocabulary (`xb:ActionProposal`, `xb:AuthorityGrant`,
+`xb:ControlZone`), closed SHACL shapes, ASK preconditions behind `guard()`.
+
+integrity-core consumer wiring (this branch):
+- `bcc_middleware`: new pipeline step 4c (`app/ontology_gate.py`, OFF by default).
+  Projects the signed commitment to a proposal graph, runs shape + truth
+  (`agent-registered` / `action-authorized` / `zone-permits-action`) over a TTL
+  authority snapshot before policy. `BCC_ONTOLOGY_GATE_MODE=off|shadow|enforce`,
+  tenant + grants file required to start in shadow/enforce. Fail-closed on
+  unavailable inputs; only `ONTOLOGY_NOT_AUTHORIZED` is agent-attributable.
+- `integrity-sdk[ontology]`: `integrity_sdk/ontology.py` hook projections
+  (PreToolUse shape guard raising the one GuardrailViolation; post-tool PROV-O
+  lineage as plain prov:Activity, never a fabricated xb:Span) + opt-in
+  `IntegrityHookAdapter` wiring. Core import hygiene preserved (lazy imports).
+- Contract: `docs/INTERFACE_CONTRACT.md` §7b. Entities updated: bcc_middleware,
+  integrity-sdk. Verified locally: bcc 511 passed + opa 48/48; SDK suite green
+  after contracts deps installed in-worktree (24 anvil-fixture errors without
+  node_modules/submodules are pre-existing env setup, cf. 2026-12-13 entry).
