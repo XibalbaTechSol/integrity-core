@@ -13,6 +13,10 @@ WORKDIR /app
 # the monorepo's Python packages (integrity-sdk, integrity-cli).
 RUN pip install --no-cache-dir uv
 
+# git is required to fetch the xibalba-ontology git dependency (app/ontology_gate.py)
+# during `uv sync` below; python:3.12-slim ships without it.
+RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+
 # The build context is the REPOSITORY ROOT (docker-compose.yml: `build.context: .`, `dockerfile:
 # bcc_middleware/Dockerfile`), not this directory, because bcc_middleware depends on ../integrity-sdk as a
 # path dependency (pyproject.toml [tool.uv.sources]). The relative path survives the move into the image:

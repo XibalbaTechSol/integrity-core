@@ -1511,6 +1511,47 @@ Reuses the existing `ANCHOR_SIGNER_PRIVATE_KEY` (Merkle-anchoring signer) by def
 user-made tradeoff documented in `PRODUCTION_GAPS.md` §1. `integrity-oracle` itself
 remains read-only; it never signs or submits a transaction (see `chain.rs`).
 
+## 7b. Ontology guardrail gate (`xibalba-ontology`, `bcc_middleware/app/ontology_gate.py`)
+
+A second, deterministic pre-execution layer beside §7's OPA policy, from the
+shared `xibalba-ontology` package (pinned `v0.2.0` in both `bcc_middleware`
+and `integrity-sdk[ontology]`):
+
+- **Pipeline position:** step 4c of `POST /v1/bcc/intercept` — after signature
+  verification, nonce, freshness and quarantine (so `agent_id` is proven),
+  BEFORE §7 policy evaluation. Shape + truth before policy, cheapest-first.
+  OFF by default (`BCC_ONTOLOGY_GATE_MODE=off`); `shadow` audits a would-deny
+  (`decision="shadow_deny"`) and continues; `enforce` denies through the
+  ordinary deny path (so the global `BCC_SHADOW_MODE` still wins, like §5a).
+- **Projection:** the signed commitment becomes one `xb:ActionProposal` node
+  (proposing agent = `agent_id`, action class = the §5a AIS-zone map's
+  classification of `intent_type`, target = `covered_entity_address` or the
+  intent type, intent hash = `intended_state_hash` without the `0x` prefix,
+  timestamp = wire epoch-ms), validated against the closed
+  `action-proposal` SHACL shape (`shapes/action-proposal.shacl.ttl`).
+- **Truth:** SPARQL ASK preconditions over the projection merged with an
+  operator TTL authority snapshot (`BCC_ONTOLOGY_GRANTS_FILE`, carrying
+  `xb:AuthorityGrant` + `xb:FleetMembership` triples) and the oracle control
+  zone (`chain.resolve_control_zone`, never computed here):
+  `agent-registered`, `action-authorized` (unrevoked, in-window grant in
+  `BCC_ONTOLOGY_TENANT_ID` covering the action rank; escalate rank-exempt),
+  `zone-permits-action` (escalate exempt).
+- **Reason codes:** `ONTOLOGY_SHAPE_INVALID` (our projection failed its own
+  shape; not agent-attributable), `ONTOLOGY_NOT_AUTHORIZED` (no covering
+  grant / not registered; agent-attributable — trips the circuit breaker),
+  `ONTOLOGY_ZONE_RESTRICTED` (zone ceiling; not attributable, demotion is not
+  an attempt), `ONTOLOGY_GATE_UNAVAILABLE` (snapshot missing/broken, zone
+  unreadable, package missing; fail-closed deny, not attributable). There is
+  no "unavailable = allow" posture for this gate.
+- **Startup:** `shadow`/`enforce` refuse to start without
+  `BCC_ONTOLOGY_TENANT_ID` and `BCC_ONTOLOGY_GRANTS_FILE` (§3 names).
+- **SDK side:** `integrity-sdk[ontology]` adds `integrity_sdk.ontology`
+  (hook payload -> proposal graph + shape guard; post-tool PROV-O lineage
+  graph as plain `prov:Activity`, never a fabricated `xb:Span`) and opt-in
+  `IntegrityHookAdapter(ontology_tenant_id=…, lineage_sink=…)` wiring.
+  Default SDK behavior is unchanged; the core import-hygiene contract
+  (no rdflib/pyshacl in core imports) is preserved by lazy imports.
+
 ## 8. TEE attestation (honest real-verification scope)
 
 We do not have real Nitro/SGX hardware in this environment, so we cannot

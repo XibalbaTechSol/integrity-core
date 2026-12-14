@@ -40,10 +40,26 @@ def _hook_key(name: str) -> str:
 
 
 class IntegrityHookAdapter:
-    """Translate a configured harness callback into SDK-owned telemetry."""
+    """Translate a configured harness callback into SDK-owned telemetry.
 
-    def __init__(self, agent: IntegrityAgent):
+    Ontology wiring is opt-in and off by default: pass `ontology_tenant_id`
+    to validate every pre-tool proposal against the closed
+    `xb:ActionProposal` shape (raising `GuardrailViolation` -- the harness
+    bridge's deny signal -- before the tool runs), and `lineage_sink` to
+    receive the post-tool PROV-O lineage graph. Without both, behavior is
+    exactly the pre-ontology adapter.
+    """
+
+    def __init__(
+        self,
+        agent: IntegrityAgent,
+        *,
+        ontology_tenant_id: str | None = None,
+        lineage_sink: Any = None,
+    ):
         self.agent = agent
+        self.ontology_tenant_id = ontology_tenant_id
+        self.lineage_sink = lineage_sink
 
     @staticmethod
     def _session(payload: Mapping[str, Any]) -> str | None:
@@ -86,8 +102,35 @@ class IntegrityHookAdapter:
         elif hook in {"pre_llm_call", "pre_invocation", "model_call"}:
             self.agent.model_call(**fields)
         elif hook in {"post_tool_call", "post_tool_use", "tool_result"}:
+            if self.lineage_sink is not None:
+                from .ontology import lineage_graph_from_hook
+
+                self.lineage_sink(
+                    lineage_graph_from_hook(
+                        agent_did=str(getattr(self.agent, "did", "") or data.get("agent_did") or data.get("did") or ""),
+                        tool_name=fields["tool_name"],
+                        invocation_id=fields["invocation_id"],
+                        tool_input_hash=fields["tool_input_hash"],
+                    )
+                )
             self.agent.tool_result(**fields)
         elif hook in {"pre_tool_call", "pre_tool_use", "tool_call"}:
+            if self.ontology_tenant_id is not None:
+                from .ontology import guard_tool_call
+
+                agent_did = getattr(self.agent, "did", None) or data.get("agent_did") or data.get("did")
+                if not agent_did:
+                    raise ValueError(
+                        "ontology validation requires the agent DID "
+                        "(IntegrityAgent.did or payload agent_did/did)"
+                    )
+                guard_tool_call(
+                    agent_did=str(agent_did),
+                    tenant_id=self.ontology_tenant_id,
+                    tool_name=fields["tool_name"],
+                    tool_input_hash=fields["tool_input_hash"],
+                    invocation_id=fields["invocation_id"],
+                )
             self.agent.tool_call(**fields)
         else:
             self.agent.emit("hook_observed", **fields)

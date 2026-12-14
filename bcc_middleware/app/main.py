@@ -26,6 +26,13 @@ why each step is where it is):
       unconditionally for every request (app/quarantine.py). Closes
       PRODUCTION_GAPS.md §5's "nothing reads on-chain dispute state back into
       run_intercept" gap.
+  4c. Ontology guardrail gate, OFF by default (BCC_ONTOLOGY_GATE_MODE;
+      app/ontology_gate.py) -- projects the signed commitment into an
+      xb:ActionProposal graph (xibalba-ontology), runs the closed SHACL shape,
+      then agent-registered / action-authorized / zone-permits-action ASK
+      preconditions over the graph merged with the TTL authority snapshot.
+      Shape + truth BEFORE policy, cheapest-first; fail-closed on any input it
+      cannot evaluate (missing snapshot, unreadable zone, broken graph).
   5. OPA policy evaluation -- FAIL CLOSED if OPA is unreachable/erroring.
   5a. AIS control-zone gate, OFF by default (BCC_AIS_ZONE_MODE) -- restricts
       the action class by the agent's oracle-computed zone (app/ais_zone.py).
@@ -61,7 +68,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.baa import BAAStatus, check_baa_status
 from app.canonical import SignatureVerificationError, verify_commitment_signature
-from app import ais_zone
+from app import ais_zone, ontology_gate
 from app.chain import resolve_control_zone, resolve_verification_tier
 from app.quarantine import QuarantineStatus, check_quarantine_status, fail_closed_for_intent
 from app.circuit_breaker import AgentCircuitBreaker
@@ -713,6 +720,41 @@ async def _run_intercept_inner(
             commitment.intent_type,
             quarantine_detail,
         )
+
+    # --- 4c. Ontology guardrail gate (OFF by default; app/ontology_gate.py) -----
+    # Shape + truth BEFORE policy (cheapest-first), after authentication: the
+    # commitment is signed by now, so the projected xb:ActionProposal graph is
+    # bound to a proven agent. Runs the closed action-proposal SHACL shape and
+    # the agent-registered / action-authorized / zone-permits-action ASK
+    # preconditions over the projection merged with the TTL authority snapshot
+    # (BCC_ONTOLOGY_GRANTS_FILE). Fail-closed: an unreadable zone, a missing or
+    # unparseable snapshot, or a graph the gate cannot evaluate denies in
+    # enforce mode -- there is no posture in which "could not check" authorizes.
+    #   * shadow mode (or the global BCC_SHADOW_MODE): recorded as a would-deny
+    #     and the request CONTINUES, exactly like the AIS zone gate's shadow --
+    #     it does not go through _deny, so it cannot switch off a later gate.
+    #   * enforce: denied through _deny. Attribution is the verdict's: an
+    #     unauthorized attempt (ONTOLOGY_NOT_AUTHORIZED) trips the breaker; a
+    #     shape failure in our own projection, a zone restriction, and an
+    #     unavailable input never do (see ontology_gate.py).
+    if settings.ontology_gate_mode != ontology_gate.MODE_OFF:
+        zone = await asyncio.to_thread(resolve_control_zone, agent_id, oracle_url=settings.oracle_url)
+        verdict = await asyncio.to_thread(ontology_gate.evaluate, commitment, settings, zone)
+        if not verdict.allowed:
+            ontology_reason = f"{verdict.code}: {verdict.detail}"
+            if settings.ontology_gate_mode == ontology_gate.MODE_SHADOW or settings.shadow_mode:
+                code, _, detail = ontology_reason.partition(": ")
+                logger.info("ontology gate (shadow) would deny %s: %s", agent_id, ontology_reason)
+                _report_decision_background(
+                    settings, agent_id=agent_id, decision="shadow_deny", reason_code=code, detail=detail,
+                    intent_type=commitment.intent_type, metadata=_deny_metadata(commitment),
+                )
+            else:
+                if verdict.attributable:
+                    _record_violation(agent_id, settings)
+                resp = _deny(ontology_reason, agent_id=agent_id, settings=settings, intent_type=commitment.intent_type, commitment=commitment)
+                finalize_span("deny", resp.reason)
+                return resp
 
     # --- 5. OPA policy evaluation (FAIL CLOSED) -------------------------------
     # verification_tier is resolved unconditionally (not just for intent_types the

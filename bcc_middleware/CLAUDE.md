@@ -73,6 +73,12 @@ cheapest-and-most-certain-first:
 4b. active quarantine check (app/quarantine.py)      -- denies only on a POSITIVELY
     CONFIRMED locked-stake dispute; fails OPEN (unlike step 6) since it runs on every
     request, not just a narrow intent class -- see app/quarantine.py's docstring
+4c. ontology gate (app/ontology_gate.py) -- OFF by default (BCC_ONTOLOGY_GATE_MODE).
+    Projects the signed commitment to an xb:ActionProposal graph (xibalba-ontology v0.2.0,
+    pinned by git tag), runs the closed SHACL shape + agent-registered / action-authorized /
+    zone-permits-action ASK preconditions over a TTL authority snapshot BEFORE policy.
+    Fail-closed on unavailable inputs; only ONTOLOGY_NOT_AUTHORIZED trips the breaker.
+    Requires BCC_ONTOLOGY_TENANT_ID + BCC_ONTOLOGY_GRANTS_FILE to start in shadow/enforce.
 5. policy evaluation (app/main.py::_policy_outcome)   -- FAIL CLOSED if the engine is unreachable.
     Default engine: bcc.rego via app/opa_client.py. Optional: the SIGNED PACK (app/pack_policy.py),
     dual-run beside bcc.rego or, with BCC_POLICY_ENGINE=pack, deciding alone -- see below
@@ -102,7 +108,8 @@ best-effort.**
 Every deny path encodes its reason as `SOME_CODE: detail` in the response
 `reason` field (`BCC_INVALID_SIGNATURE`, `BCC_NONCE_REPLAY`, `BCC_EXPIRED`,
 `AGENT_QUARANTINED`, `BCC_POLICY_ENGINE_UNAVAILABLE`,
-`OPA_REJECTION`, `AIS_ZONE_RESTRICTED`, `BAA_INACTIVE`, `BAA_CANNOT_VERIFY`, `CIRCUIT_BREAKER_OPEN`) so
+`OPA_REJECTION`, `AIS_ZONE_RESTRICTED`, `ONTOLOGY_SHAPE_INVALID`, `ONTOLOGY_NOT_AUTHORIZED`,
+`ONTOLOGY_ZONE_RESTRICTED`, `ONTOLOGY_GATE_UNAVAILABLE`, `BAA_INACTIVE`, `BAA_CANNOT_VERIFY`, `CIRCUIT_BREAKER_OPEN`) so
 callers/tests can pattern-match on failure category.
 
 ### Signed policy pack (`app/pack_policy.py`, `app/clinical_allowlist.py`) -- B2 stage 2

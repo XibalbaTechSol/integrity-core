@@ -1,7 +1,7 @@
 ---
 title: bcc_middleware
 created: 2026-07-07
-updated: 2026-12-13
+updated: 2026-12-14
 type: entity
 tags: [infrastructure, compliance, cryptography, metrics, policy-packs, control-layer]
 confidence: high
@@ -31,6 +31,8 @@ source_files:
   - bcc_middleware/tests/test_policy_engine_switch.py
   - bcc_middleware/app/ais_zone.py
   - bcc_middleware/tests/test_ais_zone_gate.py
+  - bcc_middleware/app/ontology_gate.py
+  - bcc_middleware/tests/test_ontology_gate.py
 ---
 
 The pre-execution policy enforcement gateway (FastAPI + OPA / WASM). An autonomous agent signs a
@@ -62,6 +64,7 @@ raises slashing disputes when behavioral commitments are broken.
 - [Hot reload of the signed pack (B2, 2026-10-11)](#hot-reload-of-the-signed-pack-b2-2026-10-11)
 - [Anchoring closed receipt epochs (B4, 2026-10-11)](#anchoring-closed-receipt-epochs-b4-2026-10-11)
 - [AIS control-zone gate (2026-11-11)](#ais-control-zone-gate-2026-11-11)
+- [Ontology guardrail gate (2026-12-14, step 4c)](#ontology-guardrail-gate-2026-12-14-step-4c)
 
 ## Pipeline
 
@@ -456,3 +459,27 @@ recomputed in the middleware.
 
 Matrix and settings: `bcc_middleware/README.md` "AIS control-zone gate". Verified: 103 tests in
 `tests/test_ais_zone_gate.py`, 16 mutations of the implementation each caught by at least one of them.
+
+## Ontology guardrail gate (2026-12-14, step 4c)
+
+Off by default (`BCC_ONTOLOGY_GATE_MODE=off`). The signed commitment is projected into an
+`xb:ActionProposal` graph (shared `xibalba-ontology` v0.2.0, pinned from its git tag) and
+checked BEFORE policy evaluation: closed SHACL shape first, then the `agent-registered` /
+`action-authorized` / `zone-permits-action` SPARQL ASK preconditions over the graph merged
+with a TTL authority snapshot (`BCC_ONTOLOGY_GRANTS_FILE`: `xb:AuthorityGrant` +
+`xb:FleetMembership` triples, mtime-reloaded) and the oracle control zone. Action classes
+reuse the AIS-zone map (`app/ais_zone.py::classify`); the zone is read
+(`app/chain.py::resolve_control_zone`), never computed here.
+
+- Reason codes: `ONTOLOGY_SHAPE_INVALID`, `ONTOLOGY_NOT_AUTHORIZED` (agent-attributable:
+  trips the circuit breaker), `ONTOLOGY_ZONE_RESTRICTED` and `ONTOLOGY_GATE_UNAVAILABLE`
+  (neither attributable). Unavailable inputs fail closed in `enforce` — there is no
+  allow-on-unavailable posture. Escalate is rank-exempt in both ASK preconditions and the
+  shape requires `requiresHumanApproval true` on escalate proposals.
+- `shadow` (and `enforce` under the global `BCC_SHADOW_MODE`) audits a `shadow_deny`
+  would-deny and continues through every later gate.
+- `shadow`/`enforce` refuse to start without `BCC_ONTOLOGY_TENANT_ID` and
+  `BCC_ONTOLOGY_GRANTS_FILE` (validated in the single `Settings.__post_init__`).
+- Contract: `docs/INTERFACE_CONTRACT.md` §7b. Verified: `tests/test_ontology_gate.py`
+  (15 tests: settings, evaluate allow/deny/unavailable matrix over a real TTL snapshot,
+  pipeline enforce-denies-before-policy, shadow-continues).

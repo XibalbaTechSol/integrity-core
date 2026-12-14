@@ -18,7 +18,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from app import ais_zone
+from app import ais_zone, ontology_gate
 from app.transport_security import is_production_env, validate_endpoint_url
 
 load_dotenv()  # no-op in prod if no .env file is present; picks it up for local dev
@@ -212,6 +212,24 @@ class Settings:
     # ais_zone.DEFAULT_ACTION_CLASSES, so after construction this is the full effective map.
     ais_zone_action_classes: dict[str, str] = field(default_factory=lambda: _action_classes_env("BCC_AIS_ZONE_ACTION_CLASSES"))
 
+    # --- Ontology guardrail gate (app/ontology_gate.py, main.py step 4c) -------
+    # OFF by default. Projects the signed commitment into an xb:ActionProposal
+    # graph (xibalba-ontology) and runs the closed SHACL shape plus the
+    # agent-registered / action-authorized / zone-permits-action ASK
+    # preconditions BEFORE policy evaluation.
+    #   off      the pipeline is exactly what it was
+    #   shadow   a would-deny is audited (decision="shadow_deny") and the request
+    #            CONTINUES through every later gate
+    #   enforce  a denial blocks (subject to the global BCC_SHADOW_MODE, like the
+    #            AIS zone gate: shadow deployments only ever record would-denies)
+    # shadow/enforce refuse to START without BCC_ONTOLOGY_TENANT_ID (this
+    # deployment's tenant) and BCC_ONTOLOGY_GRANTS_FILE (a TTL authority
+    # snapshot of xb:AuthorityGrant + xb:FleetMembership triples) -- a gate that
+    # cannot see any grants must fail at startup, not deny-or-allow by accident.
+    ontology_gate_mode: str = field(default_factory=lambda: os.getenv("BCC_ONTOLOGY_GATE_MODE", ontology_gate.MODE_OFF))
+    ontology_tenant_id: str | None = field(default_factory=lambda: os.getenv("BCC_ONTOLOGY_TENANT_ID") or None)
+    ontology_grants_file: str | None = field(default_factory=lambda: os.getenv("BCC_ONTOLOGY_GRANTS_FILE") or None)
+
     # --- Circuit breaker ---
     circuit_breaker_violation_threshold: int = field(
         default_factory=lambda: int(os.getenv("BCC_CB_VIOLATION_THRESHOLD", "3"))
@@ -375,6 +393,13 @@ class Settings:
         self.ais_zone_action_classes = {
             **ais_zone.DEFAULT_ACTION_CLASSES, **ais_zone.validate_action_classes(self.ais_zone_action_classes),
         }
+        if self.ontology_gate_mode not in ontology_gate.MODES:
+            raise ValueError(f"BCC_ONTOLOGY_GATE_MODE must be one of {', '.join(ontology_gate.MODES)}, got {self.ontology_gate_mode!r}")
+        if self.ontology_gate_mode != ontology_gate.MODE_OFF:
+            if not self.ontology_tenant_id:
+                raise ValueError("BCC_ONTOLOGY_TENANT_ID is required when BCC_ONTOLOGY_GATE_MODE is not off")
+            if not self.ontology_grants_file:
+                raise ValueError("BCC_ONTOLOGY_GRANTS_FILE is required when BCC_ONTOLOGY_GATE_MODE is not off")
         if self.admin_token is not None and len(self.admin_token) < MIN_ADMIN_TOKEN_LENGTH:
             raise ValueError(f"BCC_ADMIN_TOKEN must be at least {MIN_ADMIN_TOKEN_LENGTH} characters (try `openssl rand -hex 32`)")
         if self.receipt_dir is not None and not (self.receipt_key_file and self.receipt_hmac_key_file):
