@@ -204,6 +204,35 @@ pub fn verify_proof(
     verify_proof_over(did, pubkey_hex, timestamp, signature_hex, now, &message)
 }
 
+/// Verifies an XNS claim proof for a v2 *subject* DID (`did:integrity:agent:…`).
+/// Subject identifiers are random and commit to no single key, so there is no
+/// fingerprint check: the caller supplies the subject document's current
+/// subject-role public key (raw Ed25519 bytes, resolved server-side from the
+/// stored document) and the signature is verified against that key over the
+/// same claim statement a legacy claimant signs.
+pub fn verify_xns_claim_subject_proof(
+    agent_id: &str,
+    handle: &str,
+    subject_pubkey_raw: &[u8],
+    timestamp: i64,
+    signature_hex: &str,
+    now: i64,
+) -> Result<Vec<u8>, ProofError> {
+    if subject_pubkey_raw.len() != 32 {
+        return Err(ProofError::MalformedPubkey);
+    }
+    let pubkey_hex = hex::encode(subject_pubkey_raw);
+    let message = xns_claim_signing_message(agent_id, handle, &pubkey_hex, timestamp);
+    if (now - timestamp).abs() > MAX_SKEW_SECS {
+        return Err(ProofError::Stale);
+    }
+    match verify_ed25519_signature(&message, signature_hex, &pubkey_hex) {
+        Ok(true) => Ok(subject_pubkey_raw.to_vec()),
+        Ok(false) => Err(ProofError::BadSignature),
+        Err(_) => Err(ProofError::MalformedSignature),
+    }
+}
+
 /// Verifies an Ed25519 XNS claim proof: same DID/key/freshness checks as
 /// registration, over the handle-binding claim statement.
 pub fn verify_xns_claim_proof(
@@ -412,6 +441,28 @@ mod tests {
         let sig = sign(&sk, &did, &pk, NOW);
         assert_eq!(
             verify_xns_claim_proof(&did, "atlas", &pk, NOW, &sig, NOW),
+            Err(ProofError::BadSignature)
+        );
+    }
+
+    #[test]
+    fn xns_claim_subject_valid_proof_accepted() {
+        let (sk, _, pk) = agent(7);
+        let subject = "did:integrity:agent:aaaaaaaaaaaaaaaaaaaaaaaaaa";
+        let sig = sign_claim(&sk, subject, "atlas", &pk, NOW);
+        let raw = hex::decode(&pk).unwrap();
+        assert!(verify_xns_claim_subject_proof(subject, "atlas", &raw, NOW, &sig, NOW).is_ok());
+    }
+
+    #[test]
+    fn xns_claim_subject_rejects_wrong_signer() {
+        let (_, _, pk) = agent(7);
+        let (attacker, _, _) = agent(9);
+        let subject = "did:integrity:agent:aaaaaaaaaaaaaaaaaaaaaaaaaa";
+        let sig = sign_claim(&attacker, subject, "atlas", &pk, NOW);
+        let raw = hex::decode(&pk).unwrap();
+        assert_eq!(
+            verify_xns_claim_subject_proof(subject, "atlas", &raw, NOW, &sig, NOW),
             Err(ProofError::BadSignature)
         );
     }

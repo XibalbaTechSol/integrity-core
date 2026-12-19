@@ -3,7 +3,7 @@
 > Canonical machine-readable catalog for `docs/wiki/`. The landing page is
 > `index.md`; this file lists every article page for linting.
 
-Last updated: 2026-12-13 | Total pages: 34
+Last updated: 2026-12-18 | Total pages: 34
 
 ## Concepts
 

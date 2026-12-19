@@ -84,3 +84,33 @@ def test_malformed_agent_id_fingerprint_is_rejected():
     commitment = make_commitment_model(**payload)
     with pytest.raises(SignatureVerificationError):
         verify_commitment_signature(commitment)
+
+
+def _subject_commitment():
+    """A commitment signed by an AUTHORIZE-role key for a subject DID.
+    Subject identifiers are random (`did:integrity:agent:<base32>`), not a
+    pubkey fingerprint, so the legacy agent helper only supplies the key."""
+    _legacy_id, private_key = new_agent()
+    subject_id = "did:integrity:agent:" + "a" * 26
+    payload = sign_commitment(private_key, agent_id=subject_id, intent_type="payment", nonce=1)
+    return subject_id, private_key, make_commitment_model(**payload)
+
+
+def test_subject_commitment_verifies_with_authorize_key():
+    _subject_id, private_key, commitment = _subject_commitment()
+    raw = private_key.public_key().public_bytes_raw()
+    verify_commitment_signature(commitment, subject_authorize_pubkeys={raw})
+
+
+def test_subject_commitment_rejected_without_subject_resolution():
+    _subject_id, _private_key, commitment = _subject_commitment()
+    with pytest.raises(SignatureVerificationError):
+        verify_commitment_signature(commitment)
+
+
+def test_subject_commitment_rejected_with_wrong_key_set():
+    _subject_id, _private_key, commitment = _subject_commitment()
+    _other_id, other_key = new_agent()
+    other_raw = other_key.public_key().public_bytes_raw()
+    with pytest.raises(SignatureVerificationError):
+        verify_commitment_signature(commitment, subject_authorize_pubkeys={other_raw})

@@ -107,11 +107,21 @@ def canonical_commitment_bytes(commitment: BCCCommitment) -> bytes:
     return jcs.canonicalize(payload)
 
 
-def public_key_from_commitment(commitment: BCCCommitment) -> Ed25519PublicKey | _BoundSuiteVerifier:
+def public_key_from_commitment(
+    commitment: BCCCommitment,
+    subject_authorize_pubkeys: set[bytes] | None = None,
+) -> Ed25519PublicKey | _BoundSuiteVerifier:
     """
     Decode the agent's carried `agent_public_key` (multibase) across all
     registered Integrity cryptographic suites AND verify it is the exact key
     the DID commits to (`compute_did_fingerprint == agent_id` suffix).
+
+    Subject DIDs (`did:integrity:agent:<base32>`) commit to no single key:
+    identity is the subject document's key set, so the binding check is
+    replaced by membership — the carried key must be a currently-valid
+    AUTHORIZE-role key from the subject document resolved by the caller
+    (`subject_authorize_pubkeys`, raw key bytes). Without that resolution a
+    subject commitment always fails closed here.
     """
     multibase = commitment.agent_public_key
     if not multibase.startswith("z"):
@@ -121,14 +131,25 @@ def public_key_from_commitment(commitment: BCCCommitment) -> Ed25519PublicKey | 
     except ValueError as exc:
         raise SignatureVerificationError(f"agent_public_key is invalid: {exc}") from exc
 
-    # The load-bearing binding: this key + suite must be the exact one agent_id commits to.
-    fingerprint = commitment.agent_id.removeprefix("did:integrity:")
-    expected_fp = compute_did_fingerprint(key_bytes, suite.suite_id)
-    if expected_fp != fingerprint:
-        raise SignatureVerificationError(
-            "agent_public_key does not match agent_id: DID fingerprint mismatch "
-            "(a carried key that isn't the one the DID commits to is a substitution or suite-downgrade attempt)"
-        )
+    if commitment.agent_id.startswith("did:integrity:agent:"):
+        if not subject_authorize_pubkeys:
+            raise SignatureVerificationError(
+                "subject agent_id requires subject document key resolution "
+                "(no authorize-role keys supplied); failing closed"
+            )
+        if key_bytes not in subject_authorize_pubkeys:
+            raise SignatureVerificationError(
+                "agent_public_key is not an authorize-role key of the subject document"
+            )
+    else:
+        # The load-bearing binding: this key + suite must be the exact one agent_id commits to.
+        fingerprint = commitment.agent_id.removeprefix("did:integrity:")
+        expected_fp = compute_did_fingerprint(key_bytes, suite.suite_id)
+        if expected_fp != fingerprint:
+            raise SignatureVerificationError(
+                "agent_public_key does not match agent_id: DID fingerprint mismatch "
+                "(a carried key that isn't the one the DID commits to is a substitution or suite-downgrade attempt)"
+            )
 
     if suite.suite_id == "ed25519":
         try:
@@ -138,12 +159,15 @@ def public_key_from_commitment(commitment: BCCCommitment) -> Ed25519PublicKey | 
     return _BoundSuiteVerifier(suite, key_bytes)
 
 
-def verify_commitment_signature(commitment: BCCCommitment) -> None:
+def verify_commitment_signature(
+    commitment: BCCCommitment,
+    subject_authorize_pubkeys: set[bytes] | None = None,
+) -> None:
     """
     Raises SignatureVerificationError if the signature doesn't check out.
     Callers MUST treat this as a hard deny (fail closed).
     """
-    public_key = public_key_from_commitment(commitment)
+    public_key = public_key_from_commitment(commitment, subject_authorize_pubkeys)
     message = canonical_commitment_bytes(commitment)
     try:
         signature_bytes = bytes.fromhex(commitment.signature.removeprefix("0x"))

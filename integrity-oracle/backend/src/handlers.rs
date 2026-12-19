@@ -1103,7 +1103,60 @@ pub async fn xns_claim(
     Json(req): Json<ClaimXnsHandleRequest>,
 ) -> Result<Json<XnsHandleDto>, AppError> {
     validate_xns_handle(&req.handle)?;
-    verify_xns_claim_request(&req, Utc::now().timestamp())?;
+    if req.agent_id.starts_with("did:integrity:agent:") {
+        // Subject claimants sign with their document's subject-role key; the
+        // verifier resolves that key server-side from the stored document
+        // (subject DIDs commit to no single key, so there is no fingerprint
+        // to check a client-supplied pubkey against).
+        let now = Utc::now().timestamp();
+        let timestamp = req.timestamp.ok_or_else(|| {
+            AppError::ClaimProofRejected(
+                "missing timestamp: a signed integrity.xns.claim.v1 proof is required"
+                    .to_string(),
+            )
+        })?;
+        let signature = req
+            .signature
+            .as_deref()
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                AppError::ClaimProofRejected(
+                    "missing signature: a signed integrity.xns.claim.v1 proof is required"
+                        .to_string(),
+                )
+            })?;
+        let raw = crate::subjects::subject_role_pubkey(
+            &state.pool,
+            &req.agent_id,
+            crate::subjects::KeyRole::Subject,
+            now,
+        )
+        .await?
+        .ok_or_else(|| {
+            AppError::ClaimProofRejected(
+                "subject not found or no valid subject-role key".to_string(),
+            )
+        })?;
+        crate::offchain_registration::verify_xns_claim_subject_proof(
+            &req.agent_id,
+            &req.handle,
+            &raw,
+            timestamp,
+            signature,
+            now,
+        )
+        .map(|_| ())
+        .map_err(|e| match e {
+            crate::offchain_registration::ProofError::MalformedDid
+            | crate::offchain_registration::ProofError::MalformedPubkey
+            | crate::offchain_registration::ProofError::MalformedSignature => {
+                AppError::BadRequest(e.to_string())
+            }
+            _ => AppError::ClaimProofRejected(e.to_string()),
+        })?;
+    } else {
+        verify_xns_claim_request(&req, Utc::now().timestamp())?;
+    }
     // One namespace of handles: never claim off-chain what an agent holds on-chain, and fail
     // closed (503) when that cannot be checked. A concurrent on-chain register between this read
     // and the insert is not prevented (XNS cannot consult this directory); availability reports

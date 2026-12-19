@@ -657,8 +657,43 @@ async def _run_intercept_inner(
     # commitment at all -- this DOES count as an agent-attributable
     # violation (either the agent is misbehaving, or someone is attempting
     # to forge commitments on its behalf; either way, lock it down).
+    # Subject commitments (`did:integrity:agent:…`) bind to a key document,
+    # not a fingerprint: resolve the subject's current AUTHORIZE-role keys
+    # from the Oracle so canonical.py can check membership instead. Any
+    # resolution failure leaves the set empty and verification fails closed.
+    subject_authorize_pubkeys = None
+    if agent_id.startswith("did:integrity:agent:"):
+        try:
+            from integrity_sdk.crypto.suites import decode_multibase_pubkey
+
+            _resp = httpx.get(
+                f"{settings.oracle_url.rstrip('/')}/v1/subject/{agent_id}",
+                trust_env=False,
+                timeout=5.0,
+            )
+            _resp.raise_for_status()
+            _now_s = int(time.time())
+            _keys: set[bytes] = set()
+            for _k in ((_resp.json().get("document") or {}).get("keys") or []):
+                if _k.get("role") != "authorize":
+                    continue
+                if _k.get("revoked_at") is not None:
+                    continue
+                if int(_k.get("valid_from") or 0) > _now_s:
+                    continue
+                _vu = _k.get("valid_until")
+                if _vu is not None and _now_s > int(_vu):
+                    continue
+                try:
+                    _suite, _raw = decode_multibase_pubkey(_k["public_key_multibase"])
+                    _keys.add(_raw)
+                except Exception:
+                    continue
+            subject_authorize_pubkeys = _keys or None
+        except Exception:
+            subject_authorize_pubkeys = None
     try:
-        verify_commitment_signature(commitment)
+        verify_commitment_signature(commitment, subject_authorize_pubkeys=subject_authorize_pubkeys)
     except SignatureVerificationError as exc:
         _record_violation(agent_id, settings)
         resp = _deny(f"BCC_INVALID_SIGNATURE: {exc}", agent_id=agent_id, settings=settings, intent_type=commitment.intent_type, commitment=commitment)

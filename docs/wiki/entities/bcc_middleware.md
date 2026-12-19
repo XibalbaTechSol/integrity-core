@@ -1,7 +1,7 @@
 ---
 title: bcc_middleware
 created: 2026-07-07
-updated: 2026-12-14
+updated: 2026-12-18
 type: entity
 tags: [infrastructure, compliance, cryptography, metrics, policy-packs, control-layer]
 confidence: high
@@ -85,6 +85,14 @@ whose `result.allow` value is not boolean. The middleware returns
 `authorized=false` with the inspectable
 `BCC_POLICY_ENGINE_UNAVAILABLE` diagnostic; it does not leak the malformed
 decision into an implicit allow or an unhandled exception.
+
+**Subject commitments (2026-12-18):** signature verification accepts v2 subject
+DIDs (`did:integrity:agent:<base32>`) whose identifier commits to no single key.
+For those, `main.py` resolves the subject document from the Oracle
+(`GET /v1/subject/{id}`) and `canonical.py` replaces the fingerprint binding with
+membership: the carried `agent_public_key` must be a currently-valid AUTHORIZE-role
+key in that document. Unresolvable subjects fail closed
+(`BCC_INVALID_SIGNATURE`); legacy fingerprint-DID commitments are unchanged.
 
 Audit decisions (allow and deny) are reported asynchronously to the oracle so an
 unreachable audit endpoint cannot change the authorization response. The FastAPI
