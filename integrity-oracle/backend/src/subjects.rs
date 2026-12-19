@@ -34,6 +34,7 @@ use sha2::{Digest, Sha256};
 
 use crate::crypto::canonical_json_bytes;
 use crate::crypto::suites::{decode_multibase_pubkey, verify_raw};
+use crate::db;
 use crate::error::AppError;
 use crate::AppState;
 
@@ -52,7 +53,7 @@ const MAX_SKEW_SECS: i64 = 120;
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum KeyRole {
+pub(crate) enum KeyRole {
     Subject,
     Authorize,
     Telemetry,
@@ -764,6 +765,92 @@ async fn get_subject(
     Ok(row.map(row_to_response))
 }
 
+/// First currently-valid raw Ed25519 public key for `role` in a subject
+/// document, if any. Non-Ed25519 suite keys are skipped: the legacy `agents`
+/// row that mirrors subjects for telemetry verification stores raw Ed25519 only.
+fn first_valid_role_raw_pubkey(
+    document: &IdentityDocument,
+    role: KeyRole,
+    now: i64,
+) -> Option<Vec<u8>> {
+    document
+        .keys
+        .values()
+        .filter(|k| k.role == role && k.valid_at(now))
+        .find_map(|k| {
+            let (_, _, raw) = decode_multibase_pubkey(&k.public_key_multibase).ok()?;
+            if raw.len() == 32 { Some(raw) } else { None }
+        })
+}
+
+/// Resolve a subject's current raw public key for `role` from its stored
+/// document (used by the XNS claim subject path in handlers.rs).
+pub(crate) async fn subject_role_pubkey(
+    pool: &sqlx::PgPool,
+    subject: &str,
+    role: KeyRole,
+    now: i64,
+) -> Result<Option<Vec<u8>>, AppError> {
+    let Some(resp) = get_subject(pool, subject).await? else {
+        return Ok(None);
+    };
+    let document =
+        IdentityDocument::from_dict(&resp.document).map_err(AppError::ProofRejected)?;
+    Ok(first_valid_role_raw_pubkey(&document, role, now))
+}
+
+/// Mirror the subject's telemetry key into the legacy `agents` row so the
+/// stock telemetry ingest path (signature + nonce against `agents`) works for
+/// subjects unchanged. Best-effort: the subject registration itself has
+/// already succeeded by the time this runs on the create path.
+async fn dual_write_telemetry_agent(pool: &sqlx::PgPool, subject: &str, document: &IdentityDocument) {
+    let Some(raw) = first_valid_role_raw_pubkey(document, KeyRole::Telemetry, now_secs()) else {
+        return;
+    };
+    if let Err(e) =
+        db::register_agent_offchain(pool, subject, &raw, Some(&document.to_dict()), None).await
+    {
+        tracing::warn!(subject, error = ?e, "subject telemetry dual-write to agents row failed");
+    }
+}
+
+/// Keep the mirrored agents row's telemetry key in step after a rotation:
+/// update when the row exists, insert when it does not, clear when the
+/// document no longer has a valid telemetry key.
+async fn sync_telemetry_agent_pubkey(
+    pool: &sqlx::PgPool,
+    subject: &str,
+    document: &IdentityDocument,
+) {
+    match first_valid_role_raw_pubkey(document, KeyRole::Telemetry, now_secs()) {
+        Some(raw) => {
+            let updated = sqlx::query("UPDATE agents SET ed25519_pubkey = $2 WHERE id = $1")
+                .bind(subject)
+                .bind(&raw)
+                .execute(pool)
+                .await;
+            match updated {
+                Ok(r) if r.rows_affected() == 0 => {
+                    dual_write_telemetry_agent(pool, subject, document).await;
+                }
+                Ok(_) => {}
+                Err(e) => {
+                    tracing::warn!(subject, error = ?e, "subject telemetry pubkey sync failed");
+                }
+            }
+        }
+        None => {
+            if let Err(e) = sqlx::query("UPDATE agents SET ed25519_pubkey = NULL WHERE id = $1")
+                .bind(subject)
+                .execute(pool)
+                .await
+            {
+                tracing::warn!(subject, error = ?e, "subject telemetry pubkey clear failed");
+            }
+        }
+    }
+}
+
 async fn consume_nonce(
     pool: &sqlx::PgPool,
     nonce: &str,
@@ -891,6 +978,11 @@ pub async fn register_subject(
     if let Some(existing) = get_subject(&state.pool, &subject).await? {
         if existing.document == record.document {
             // Idempotent re-registration of the identical document: no nonce spent.
+            // (Re-)mirror the telemetry key into the legacy agents row so subjects
+            // registered before this integration also gain a telemetry identity.
+            if let Ok(doc) = IdentityDocument::from_dict(&existing.document) {
+                dual_write_telemetry_agent(&state.pool, &subject, &doc).await;
+            }
             return Ok((StatusCode::OK, Json(existing)));
         }
         return Err(AppError::IdentityConflict(format!(
@@ -925,6 +1017,7 @@ pub async fn register_subject(
             "subject {subject} was registered concurrently"
         )));
     }
+    dual_write_telemetry_agent(&state.pool, &subject, &result.document).await;
     Ok((StatusCode::CREATED, Json(record)))
 }
 
@@ -992,6 +1085,7 @@ pub async fn rotate_subject(
                 .to_string(),
         ));
     }
+    sync_telemetry_agent_pubkey(&state.pool, &subject, &rotated).await;
     Ok(Json(record))
 }
 

@@ -4539,3 +4539,27 @@ integrity-core consumer wiring (this branch):
   integrity-sdk. Verified locally: bcc 511 passed + opa 48/48; SDK suite green
   after contracts deps installed in-worktree (24 anvil-fixture errors without
   node_modules/submodules are pre-existing env setup, cf. 2026-12-13 entry).
+
+## 2026-12-18 — Subject integration: dual-write telemetry identity + subject XNS claims + BCC authorize keys
+
+- Oracle (`subjects.rs`, `handlers.rs`, `offchain_registration.rs`): subject
+  registration/rotation now mirrors the document's current TELEMETRY-role key
+  into the legacy `agents` row (`register_agent_offchain` on create/idempotent
+  re-register; direct UPDATE/INSERT sync on rotate, clearing to NULL when no
+  valid telemetry key remains), so stock telemetry ingest (signature + nonce
+  against `agents`) verifies subject telemetry unchanged. XNS claims for
+  `did:integrity:agent:…` subjects verify server-side against the stored
+  document's current SUBJECT-role key (`verify_xns_claim_subject_proof`) —
+  subject identifiers commit to no single key, so no fingerprint check exists
+  on that path; legacy fingerprint claims are untouched. Guardian remains
+  recorded metadata carried through rotations; no recovery endpoint yet.
+- BCC (`canonical.py`, `main.py`): subject commitments resolve the subject
+  document from the Oracle and require the carried key to be a currently-valid
+  AUTHORIZE-role key (membership binding replacing the fingerprint check);
+  unresolvable subjects fail closed. Legacy commitments unchanged.
+- Verified locally: oracle backend cargo suite green (246 lib tests incl. 2 new
+  subject-claim tests + integration binaries); bcc_middleware 514 passed
+  (incl. 3 new subject-signature tests). Entities updated: integrity-oracle,
+  bcc_middleware. Prod Oracle still needs a redeploy to pick this up (subject
+  routes 404 there at audit time); local docker stack rebuilt from this tree
+  registers subjects successfully.

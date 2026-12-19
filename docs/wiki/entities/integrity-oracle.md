@@ -1,7 +1,7 @@
 ---
 title: integrity-oracle
 created: 2026-07-07
-updated: 2026-12-13
+updated: 2026-12-18
 type: entity
 tags: [infrastructure, metrics, layer-2, oracle, render, supabase, python]
 confidence: high
@@ -15,6 +15,8 @@ source_files:
   - integrity-oracle/backend/src/db.rs
   - integrity-oracle/backend/src/phi.rs
   - integrity-oracle/backend/src/identity.rs
+  - integrity-oracle/backend/src/subjects.rs
+  - integrity-oracle/backend/src/offchain_registration.rs
   - integrity-oracle/backend/src/vc.rs
   - integrity-oracle/backend/src/verification.rs
   - integrity-oracle/backend/src/attestation.rs
@@ -198,6 +200,18 @@ handle for an agent (409 if taken). `POST /v1/agent/register` now takes a mandat
 unconditionally; `list_agents` sources it via `db::get_xns_handles_for_agents`. Agents
 without a handle (registered before this change) are identified by DID. Consumed by
 `XNSSearchService` (dashboard) for search, availability, and claim.
+
+**Subject integration (2026-12-18):** v2 subjects (`did:integrity:agent:<base32>`, four
+role keys) now interoperate with the legacy agent paths instead of living in a side
+table. `subjects::register_subject` dual-writes a legacy `agents` row carrying the
+document's current TELEMETRY-role key, so the stock telemetry-ingest verification
+(signature + nonce against `agents`) works for subjects unchanged; `rotate_subject`
+re-syncs that row's key (or clears it when no valid telemetry key remains). XNS claims
+for subject DIDs verify server-side against the stored document's current SUBJECT-role
+key (`verify_xns_claim_subject_proof` — random subject identifiers commit to no single
+key, so there is no fingerprint check; the client passes no key to trust). The
+`guardian` field recorded at registration is carried through rotations but has no
+recovery endpoint yet — rotation still requires a current SUBJECT-role signature.
 
 ### On-chain XNS alias resolution (secondary): `GET /v1/xns/resolve?handle=<h>`, `GET /v1/agent/{id}/handle`
 
