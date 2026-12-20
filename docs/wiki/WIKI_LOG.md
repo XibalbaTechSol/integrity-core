@@ -4563,3 +4563,16 @@ integrity-core consumer wiring (this branch):
   bcc_middleware. Prod Oracle still needs a redeploy to pick this up (subject
   routes 404 there at audit time); local docker stack rebuilt from this tree
   registers subjects successfully.
+
+## 2026-12-20 — BCC OPA sidecar Dockerfile for standalone deployment
+
+- Added `bcc_middleware/Dockerfile.opa`: bakes `bcc_middleware/policies` into
+  `openpolicyagent/opa:1.1.0` and serves the `integrity.*` package on 8181 —
+  the same image/command as the root compose `opa` service, minus the shield
+  package mount (single-repo image cannot carry xibalba-shield's
+  `smb.rego`; shield policy queries fail closed until an OPA carrying that
+  package is deployed).
+- Verified: `opa test policies/` 48/48 pass; image builds and answers
+  `/v1/data/integrity/bcc` locally. Enables deploying `integrity-opa` +
+  `bcc-middleware` as standalone Render services (the Cloud Run BCC
+  deployment is dead: GCP billing disabled on that project).
