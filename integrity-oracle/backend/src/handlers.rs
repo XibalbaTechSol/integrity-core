@@ -601,6 +601,25 @@ fn row_to_dto(row: &db::AgentPrimitivesRow) -> Result<PrimitiveSetDto, AppError>
 // GET /v1/agents
 // ---------------------------------------------------------------------------------
 
+#[derive(Debug, Default, Deserialize, IntoParams)]
+pub struct ListAgentsQuery {
+    /// Optional tenant filter (matches `did_document.tenant_id` / `tenantId` / `tenant`).
+    pub tenant: Option<String>,
+}
+
+fn tenant_from_did_document(doc: Option<&serde_json::Value>) -> Option<String> {
+    let obj = doc?.as_object()?;
+    for key in ["tenant_id", "tenantId", "tenant"] {
+        if let Some(s) = obj.get(key).and_then(|v| v.as_str()) {
+            let trimmed = s.trim();
+            if !trimmed.is_empty() {
+                return Some(trimmed.to_string());
+            }
+        }
+    }
+    None
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct AgentSummary {
     pub id: String,
@@ -628,16 +647,20 @@ pub struct AgentSummary {
     /// ERC-8004 binding on record. A directory filtering on this must never treat `None`
     /// as untrustworthy — most agents simply haven't linked a public listing.
     pub erc8004_binding_status: Option<String>,
+    /// Ontology v0.7 tenant scope carried in `did_document`, when present.
+    pub tenant_id: Option<String>,
 }
 
 #[utoipa::path(
     get,
     path = "/v1/agents",
+    params(ListAgentsQuery),
     responses((status = 200, description = "All registered agents", body = Vec<AgentSummary>)),
     tag = "agents",
 )]
 pub async fn list_agents(
     State(state): State<AppState>,
+    Query(query): Query<ListAgentsQuery>,
 ) -> Result<Json<Vec<AgentSummary>>, AppError> {
     let rows = db::list_agents_with_primitives_on_chain(
         &state.pool,
@@ -646,22 +669,36 @@ pub async fn list_agents(
     .await?;
     let agent_ids: Vec<String> = rows.iter().map(|r| r.id.clone()).collect();
     let handles = db::get_xns_handles_for_agents(&state.pool, &agent_ids).await?;
+    let tenant_filter = query
+        .tenant
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
     Ok(Json(
         rows.into_iter()
-            .map(|r| AgentSummary {
-                controller: r.controller_address,
-                handle: handles.get(&r.id).cloned(),
-                name: r
-                    .did_document
-                    .as_ref()
-                    .and_then(|d| d.get("alsoKnownAs"))
-                    .and_then(|a| a.get(0))
-                    .and_then(|v| v.as_str())
-                    .map(|s| s.to_string()),
-                id: r.id,
-                verification_tier: r.verification_tier,
-                created_at: r.created_at,
-                erc8004_binding_status: r.erc8004_binding_status,
+            .filter_map(|r| {
+                let tenant_id = tenant_from_did_document(r.did_document.as_ref());
+                if let Some(expected) = tenant_filter {
+                    if tenant_id.as_deref() != Some(expected) {
+                        return None;
+                    }
+                }
+                Some(AgentSummary {
+                    controller: r.controller_address,
+                    handle: handles.get(&r.id).cloned(),
+                    name: r
+                        .did_document
+                        .as_ref()
+                        .and_then(|d| d.get("alsoKnownAs"))
+                        .and_then(|a| a.get(0))
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.to_string()),
+                    id: r.id,
+                    verification_tier: r.verification_tier,
+                    created_at: r.created_at,
+                    erc8004_binding_status: r.erc8004_binding_status,
+                    tenant_id,
+                })
             })
             .collect(),
     ))
@@ -688,13 +725,15 @@ pub struct AgentDirectorySnapshot {
 #[utoipa::path(
     get,
     path = "/v1/agents/snapshot",
+    params(ListAgentsQuery),
     responses((status = 200, description = "Finality-bearing registered-agent directory", body = AgentDirectorySnapshot)),
     tag = "agents",
 )]
 pub async fn agent_directory_snapshot(
     State(state): State<AppState>,
+    Query(query): Query<ListAgentsQuery>,
 ) -> Result<Json<AgentDirectorySnapshot>, AppError> {
-    let Json(agents) = list_agents(State(state.clone())).await?;
+    let Json(agents) = list_agents(State(state.clone()), Query(query)).await?;
     let block_number = state.chain.latest_block_number().await?;
     let finalized_head = match state.chain.finalized_block().await {
         Ok(value) => value,

@@ -628,6 +628,9 @@ def register(
     handle: Optional[str] = typer.Option(
         None, "--handle", help="Optional unique XNS handle to claim for this agent"
     ),
+    tenant: Optional[str] = typer.Option(
+        None, "--tenant", help="Tenant the agent registers into (e.g. jacob-v-universe-org)"
+    ),
     oracle_url: Optional[str] = typer.Option(
         None, "--oracle-url", help="integrity-oracle base URL (env/config ORACLE_URL)"
     ),
@@ -678,7 +681,9 @@ def register(
     from . import subject_cmd
 
     if v2 or subject_cmd.has_v2_identity():
-        subject_cmd.register_subject(oracle_url=oracle_url, json_output=json_output)
+        subject_cmd.register_subject(
+            oracle_url=oracle_url, tenant=tenant, json_output=json_output
+        )
         return
     if not json_output:
         rep.console = console
@@ -718,7 +723,7 @@ def register(
     try:
         with rep.console.status("[bold blue]Registering with Oracle..."):
             result = register_offchain(
-                oracle_url, agent_did, kp, handle=handle, did_document=doc
+                oracle_url, agent_did, kp, handle=handle, did_document=doc, tenant_id=tenant
             )
     except OffchainRegistrationError as e:
         if e.status is None:
@@ -733,7 +738,7 @@ def register(
     if onchain:
         onchain_doc = _register_onchain(
             rep, identity_name, agent_did, kp, doc, oracle_url, rpc_url,
-            registry_address, confined, domain_id,
+            registry_address, confined, domain_id, tenant=tenant,
         )
     if json_output:
         rep.result({
@@ -759,6 +764,7 @@ def _register_onchain(
     registry_address: str,
     confined: bool,
     domain_id: Optional[bytes],
+    tenant: Optional[str] = None,
 ) -> dict[str, Any]:
     """`register --onchain`: attestation, one AgentRegistry.register from the guardian wallet, sync."""
     try:
@@ -771,6 +777,7 @@ def _register_onchain(
             reg = registration_onchain.register_onchain(
                 w3, oracle_url, agent_did, keypair, guardian, registry_address,
                 confined=confined, domain=domain_id, did_document=did_document,
+                tenant_id=tenant,
             )
     except OffchainRegistrationError as e:
         code = output.EXIT_UNVERIFIED if e.status is None or e.status >= 500 else output.EXIT_NO

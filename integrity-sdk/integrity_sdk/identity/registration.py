@@ -54,6 +54,10 @@ class RegistrationResult:
     guardian: str | None
     memory_root: str
     memory_epoch: int
+    # Organizational boundary the subject registers into (e.g. jacob-v-universe-org).
+    # Optional so existing envelopes stay valid; when present it is signed as part
+    # of the body and persisted alongside the subject.
+    tenant_id: str | None = None
 
     @property
     def subject(self) -> str:
@@ -69,6 +73,7 @@ def build_registration_envelope(
     memory_root: str,
     memory_epoch: int = 1,
     guardian: str | None = None,
+    tenant_id: str | None = None,
     audience: str = REGISTER_AUDIENCE,
     issued_at: int | None = None,
     lifetime_secs: int = 120,
@@ -83,6 +88,8 @@ def build_registration_envelope(
         "memory_root": memory_root.lower(),
         "memory_epoch": int(memory_epoch),
     }
+    if tenant_id is not None:
+        body["tenant_id"] = tenant_id
     return sign_envelope(
         typ=REGISTER_TYPE,
         subject=document.subject,
@@ -155,6 +162,10 @@ def verify_registration(
     if guardian is not None and (not isinstance(guardian, str) or not guardian.startswith("did:integrity:")):
         raise RegistrationError("guardian must be an Integrity DID or null")
 
+    tenant_id = body.get("tenant_id")
+    if tenant_id is not None and (not isinstance(tenant_id, str) or not tenant_id.strip()):
+        raise RegistrationError("tenant_id must be a non-empty string or null")
+
     document = IdentityDocument(
         subject=subject,
         created_at=int(envelope.get("iat", 0)),
@@ -182,6 +193,7 @@ def verify_registration(
         guardian=guardian,
         memory_root=memory_root,
         memory_epoch=memory_epoch,
+        tenant_id=tenant_id.strip() if tenant_id else None,
     )
 
 

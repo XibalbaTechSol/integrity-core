@@ -197,6 +197,7 @@ def register_subject(
     *,
     folder: str | None = None,
     oracle_url: str | None = None,
+    tenant: str | None = None,
     json_output: bool = False,
     timeout: float = 30.0,
 ) -> dict[str, Any]:
@@ -233,6 +234,7 @@ def register_subject(
                 nonce=nonce,
                 memory_root=payload["memory_root"],
                 guardian=payload.get("guardian"),
+                tenant_id=tenant or payload.get("tenant_id"),
             )
             response = client.post(f"{base}/v1/subject/register", json={"envelope": envelope})
     except httpx.HTTPError as exc:
@@ -248,6 +250,7 @@ def register_subject(
         "version": body.get("version"),
         "guardian": body.get("guardian"),
         "memory_root": body.get("memory_root"),
+        "tenant_id": body.get("tenant_id"),
         "oracle": base,
         "outcome": "registered" if response.status_code == 201 else "already-registered",
     }

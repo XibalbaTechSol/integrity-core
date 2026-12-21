@@ -37,7 +37,7 @@ class PostgresSubjectStore:
 
     async def get(self, subject: str) -> dict[str, Any] | None:
         row = await self._pool.fetchrow(
-            "SELECT subject, document, version, guardian, memory_root, memory_epoch "
+            "SELECT subject, document, version, guardian, memory_root, memory_epoch, tenant_id "
             "FROM subjects WHERE subject = $1",
             subject,
         )
@@ -50,25 +50,28 @@ class PostgresSubjectStore:
             "guardian": row["guardian"],
             "memory_root": row["memory_root"],
             "memory_epoch": int(row["memory_epoch"]),
+            "tenant_id": row["tenant_id"],
         }
 
     async def insert(self, record: dict[str, Any]) -> bool:
         result = await self._pool.execute(
-            "INSERT INTO subjects (subject, document, version, guardian, memory_root, memory_epoch) "
-            "VALUES ($1, $2::jsonb, $3, $4, $5, $6) ON CONFLICT (subject) DO NOTHING",
+            "INSERT INTO subjects "
+            "(subject, document, version, guardian, memory_root, memory_epoch, tenant_id) "
+            "VALUES ($1, $2::jsonb, $3, $4, $5, $6, $7) ON CONFLICT (subject) DO NOTHING",
             record["subject"],
             json.dumps(record["document"]),
             int(record["version"]),
             record.get("guardian"),
             record["memory_root"],
             int(record["memory_epoch"]),
+            record.get("tenant_id"),
         )
         return str(result).startswith("INSERT 0 1")
 
     async def replace(self, record: dict[str, Any], *, expected_version: int) -> bool:
         result = await self._pool.execute(
             "UPDATE subjects SET document = $2::jsonb, version = $3, guardian = $4, "
-            "memory_root = $5, memory_epoch = $6, updated_at = now() "
+            "memory_root = $5, memory_epoch = $6, tenant_id = $8, updated_at = now() "
             "WHERE subject = $1 AND version = $7",
             record["subject"],
             json.dumps(record["document"]),
@@ -77,6 +80,7 @@ class PostgresSubjectStore:
             record["memory_root"],
             int(record["memory_epoch"]),
             int(expected_version),
+            record.get("tenant_id"),
         )
         return str(result).startswith("UPDATE 1")
 

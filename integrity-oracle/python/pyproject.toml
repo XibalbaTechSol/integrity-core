@@ -31,6 +31,9 @@ dependencies = [
     # The Oracle verifies with the same code the CLI signs with, so there is exactly one
     # implementation of the security primitive rather than two that can drift.
     "integrity-sdk",
+    # v0.7 SHACL gates for agent registration and tenant-scoped fleet projection.
+    # Pinned by git rev in [tool.uv.sources] so the vocabulary moves deliberately.
+    "xibalba-ontology[shacl]>=0.7.0",
 ]
 
 [dependency-groups]
@@ -48,6 +51,8 @@ oracle-backend = "integrity_oracle.main:cli"
 # rather than reimplemented here, so the signer and the verifier cannot drift.
 [tool.uv.sources]
 integrity-sdk = { path = "../../integrity-sdk", editable = true }
+# v0.7.0 lives on feat/subject-identity-v06 (no tag yet), so pin the commit.
+xibalba-ontology = { git = "https://github.com/XibalbaTechSol/xibalba-ontology", rev = "06f5f565076f81287dd537f59698a436f269989a" }
 
 [tool.hatch.metadata]
 allow-direct-references = true
