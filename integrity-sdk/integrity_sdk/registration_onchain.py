@@ -257,6 +257,7 @@ def register_onchain(
     domain: Optional[bytes] = None,
     uri: str = "",
     did_document: Optional[dict] = None,
+    tenant_id: str | None = None,
     deadline_secs: int = DEFAULT_DEADLINE_SECS,
     timeout: float = 30.0,
 ) -> OnchainRegistration:
@@ -274,7 +275,9 @@ def register_onchain(
     if confined and domain is None:
         raise ValueError("a confined agent needs a domain: AgentRegistry requires one when an actor is bound")
 
-    register_offchain(oracle_url, did, keypair, did_document=did_document, timeout=timeout)
+    register_offchain(
+        oracle_url, did, keypair, did_document=did_document, tenant_id=tenant_id, timeout=timeout
+    )
 
     registry = chain._contract(w3, "AgentRegistry", address=agent_registry)
     existing = chain._call_with_retry(registry.functions.resolveDID(did).call)

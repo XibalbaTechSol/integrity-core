@@ -24,6 +24,41 @@ def test_classify_tool_defaults_to_execute():
     assert classify_tool(None) == "execute"
 
 
+TENANT = "jacob-v-universe-org"
+
+
+def test_agent_registration_conforms_with_tenant():
+    from integrity_sdk.ontology import validate_agent_registration
+
+    result = validate_agent_registration(
+        {"did": DID, "display_name": "hermes", "tenant_id": TENANT}, tenant=TENANT
+    )
+    assert result.conforms, result.messages()
+    assert result.shape == "agent-registration"
+
+
+def test_agent_registration_rejects_missing_tenant_with_reasons():
+    from integrity_sdk.ontology import AgentRegistrationInvalid, validate_agent_registration
+
+    with pytest.raises(AgentRegistrationInvalid) as caught:
+        validate_agent_registration(
+            {"did": DID, "display_name": "hermes"}, raise_on_fail=True
+        )
+    assert caught.value.reasons
+    assert any("tenant" in reason["message"].lower() for reason in caught.value.reasons)
+
+
+def test_agent_registration_rejects_malformed_did():
+    from integrity_sdk.ontology import AgentRegistrationInvalid, validate_agent_registration
+
+    with pytest.raises(AgentRegistrationInvalid):
+        validate_agent_registration(
+            {"did": "did:integrity:not-a-did", "display_name": "hermes", "tenant_id": TENANT},
+            tenant=TENANT,
+            raise_on_fail=True,
+        )
+
+
 def test_proposal_graph_from_hook_conforms():
     import xibalba_ontology as xo
 

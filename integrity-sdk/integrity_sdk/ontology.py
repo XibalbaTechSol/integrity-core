@@ -29,6 +29,23 @@ if TYPE_CHECKING:  # annotation only
     from rdflib import Graph
 
 
+class AgentRegistrationInvalid(ValueError):
+    """A registration payload does not match the ``agent-registration`` shape.
+
+    Carries the flattened SHACL reasons so an HTTP caller can reject with them
+    instead of a generic 400.
+    """
+
+    def __init__(self, result: Any):
+        self.result = result
+        self.reasons: list[dict[str, str]] = result.reasons()
+        detail = "; ".join(result.messages()) or "shape not satisfied"
+        super().__init__(f"agent-registration: {detail}")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"conforms": False, "reasons": self.reasons}
+
+
 def _require_ontology():
     try:
         import xibalba_ontology
@@ -39,6 +56,52 @@ def _require_ontology():
             "pip install 'integrity-sdk[ontology]'"
         ) from exc
     return xibalba_ontology, proposal_to_graph, proposal_uri
+
+
+def _require_registration_ontology():
+    try:
+        import xibalba_ontology
+        from xibalba_ontology.adapters import agent_to_graph, tenant_uri
+        from xibalba_ontology.namespaces import XB
+    except ImportError as exc:
+        raise ImportError(
+            "agent registration validation requires xibalba-ontology: "
+            "pip install 'integrity-sdk[ontology]'"
+        ) from exc
+    return xibalba_ontology, agent_to_graph, tenant_uri, XB
+
+
+def agent_registration_graph(agent: Any, *, tenant: Any = None) -> "Graph":
+    """Project a registration payload onto the shared ``xb:Agent`` vocabulary.
+
+    ``tenant`` is the organizational boundary the agent registers into (for
+    example ``jacob-v-universe-org``). It is typed explicitly as ``xb:Tenant``
+    so the shape's ``sh:class`` check does not depend on inference alone.
+    """
+    from rdflib.namespace import RDF
+
+    _, agent_to_graph, tenant_uri, XB = _require_registration_ontology()
+    graph = agent_to_graph(agent, tenant=tenant)
+    if tenant is not None:
+        graph.add((tenant_uri(tenant), RDF.type, XB.Tenant))
+    return graph
+
+
+def validate_agent_registration(
+    agent: Any, *, tenant: Any = None, raise_on_fail: bool = False
+) -> Any:
+    """Validate one registration payload against the ``agent-registration`` shape.
+
+    Returns the ontology ``ValidationResult``. With ``raise_on_fail`` a
+    non-conforming payload raises ``AgentRegistrationInvalid`` carrying the
+    SHACL reasons.
+    """
+    xo, _, _, _ = _require_registration_ontology()
+    graph = agent_registration_graph(agent, tenant=tenant)
+    result = xo.validate(graph, "agent-registration")
+    if raise_on_fail and not result.conforms:
+        raise AgentRegistrationInvalid(result)
+    return result
 
 
 def _bare_hash(value: str | None) -> str | None:
@@ -187,8 +250,11 @@ def lineage_graph_from_hook(
 
 __all__ = [
     "TOOL_ACTION_CLASSES",
+    "AgentRegistrationInvalid",
+    "agent_registration_graph",
     "classify_tool",
     "guard_tool_call",
     "lineage_graph_from_hook",
     "proposal_graph_from_hook",
+    "validate_agent_registration",
 ]

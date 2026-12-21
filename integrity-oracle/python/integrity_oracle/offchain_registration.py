@@ -69,6 +69,9 @@ class OffchainRegisterRequest(BaseModel):
     signature: str = ""
     did_document: dict | None = None
     handle: str | None = None
+    # Organizational boundary the agent registers into (e.g. jacob-v-universe-org).
+    # Carried into the stored DID document and the fleet listing filter.
+    tenant_id: str | None = None
 
 
 async def precheck_offchain_registration(

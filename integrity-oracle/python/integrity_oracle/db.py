@@ -120,6 +120,17 @@ class AgentListRow:
     verifier_registry: str | None
     compliance_gate: str | None
     agent_profile: str | None
+    eth_address: str | None = None
+    did_document: dict[str, Any] | None = None
+
+    @property
+    def tenant_id(self) -> str | None:
+        doc = self.did_document or {}
+        for key in ("tenant_id", "tenantId", "tenant"):
+            value = doc.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+        return None
 
 
 @dataclass
@@ -351,6 +362,39 @@ async def resolve_xns_handle(pool: asyncpg.Pool, handle: str) -> str | None:
 async def get_xns_handle_for_agent(pool: asyncpg.Pool, agent_id: str) -> str | None:
     async with pool.acquire() as conn:
         return await conn.fetchval("SELECT handle FROM xns_handles WHERE agent_id = $1", agent_id)
+
+
+async def list_agents(pool: asyncpg.Pool) -> list[AgentListRow]:
+    """Every registered agent, newest first, with its DID document and latest primitives.
+
+    The tenant an agent registered into lives in ``did_document`` (there is no
+    separate column), so the caller filters on it rather than inventing a
+    second source of truth.
+    """
+    query = """
+        SELECT a.id, a.verification_tier, a.created_at, a.eth_address, a.did_document,
+               p.sovereign_agent, p.state_anchor, p.reputation_registry, p.slasher,
+               p.verifier_registry, p.compliance_gate, p.agent_profile
+        FROM agents a
+        LEFT JOIN LATERAL (
+            SELECT * FROM agent_primitives ap
+            WHERE ap.agent_id = a.id
+            ORDER BY ap.resolved_at DESC
+            LIMIT 1
+        ) p ON true
+        ORDER BY a.created_at DESC
+    """
+    fields = AgentListRow.__dataclass_fields__
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(query)
+    result: list[AgentListRow] = []
+    for row in rows:
+        values = {name: row[name] for name in fields if name in row}
+        doc = values.get("did_document")
+        if isinstance(doc, str):
+            values["did_document"] = json.loads(doc)
+        result.append(AgentListRow(**values))
+    return result
 
 
 async def get_agent(pool: asyncpg.Pool, agent_id: str) -> AgentRow | None:

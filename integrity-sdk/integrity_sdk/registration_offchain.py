@@ -68,6 +68,7 @@ def register_offchain(
     *,
     handle: str | None = None,
     did_document: dict | None = None,
+    tenant_id: str | None = None,
     timeout: float = 30.0,  # covers a Render free-tier cold start
     now: int | None = None,
 ) -> OffchainRegistration:
@@ -99,6 +100,8 @@ def register_offchain(
         body["did_document"] = did_document
     if handle is not None:
         body["handle"] = handle
+    if tenant_id is not None:
+        body["tenant_id"] = tenant_id
 
     try:
         resp = requests.post(

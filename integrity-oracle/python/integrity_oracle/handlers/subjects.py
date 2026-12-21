@@ -20,7 +20,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field
 
-from integrity_oracle import subjects as subject_store
+from integrity_oracle import ontology_guard, subjects as subject_store
 from integrity_oracle.error import (
     BadRequestError,
     IdentityConflictError,
@@ -77,6 +77,7 @@ class SubjectResponse(BaseModel):
     memory_root: str
     memory_epoch: int
     document: dict[str, Any]
+    tenant_id: str | None = None
 
 
 @router.post("/v1/subject/challenge", response_model=ChallengeResponse, tags=["subject"])
@@ -127,7 +128,17 @@ async def register_subject(
         "guardian": result.guardian,
         "memory_root": result.memory_root,
         "memory_epoch": result.memory_epoch,
+        "tenant_id": result.tenant_id,
     }
+
+    # v0.7 identity gate: when a tenant is declared, the subject must project to
+    # one canonical DID, one display name and exactly that tenant (and nothing
+    # else). A tenant-less registration skips the gate rather than inventing one.
+    ontology_guard.validate_agent_registration(
+        did=result.subject,
+        display_name=result.subject,
+        tenant_id=result.tenant_id,
+    )
 
     existing = await store.get(result.subject)
     if existing is not None:
@@ -196,6 +207,7 @@ async def rotate_subject(
         "guardian": existing.get("guardian"),
         "memory_root": existing["memory_root"],
         "memory_epoch": existing["memory_epoch"],
+        "tenant_id": existing.get("tenant_id"),
     }
     # Consume before persisting, matching register and the Rust oracle: a rotation
     # naming an unknown/expired/replayed nonce must leave the stored document

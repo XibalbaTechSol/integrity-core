@@ -8,10 +8,10 @@ import logging
 from typing import Any, Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from pydantic import BaseModel, Field
 
-from integrity_oracle import db, onchain_registration, offchain_registration, vc
+from integrity_oracle import db, onchain_registration, offchain_registration, ontology_guard, vc
 from integrity_oracle.error import (
     AppError,
     BadRequestError,
@@ -41,6 +41,7 @@ class OffchainRegisterResponse(BaseModel):
     verification_tier: int
     outcome: str
     handle: Optional[str] = None
+    tenant_id: Optional[str] = None
 
 
 class PrimitivesDto(BaseModel):
@@ -94,6 +95,7 @@ class AgentSummary(BaseModel):
     verification_tier: int
     created_at: datetime
     erc8004_binding_status: Optional[str] = None
+    tenant_id: Optional[str] = None
 
 
 class RegisterAgentRequest(BaseModel):
@@ -103,6 +105,7 @@ class RegisterAgentRequest(BaseModel):
     eth_address_hex: Optional[str] = None
     did_document: Optional[dict[str, Any]] = None
     primitives: dict[str, str]
+    tenant_id: Optional[str] = None
 
 
 class RegisterAgentResponse(BaseModel):
@@ -110,6 +113,7 @@ class RegisterAgentResponse(BaseModel):
     verification_tier: int
     handle: str
     created_at: datetime
+    tenant_id: Optional[str] = None
 
 
 class OnchainAttestationRequest(BaseModel):
@@ -179,11 +183,22 @@ async def register_agent_offchain_endpoint(
     if req.handle:
         validate_xns_handle(req.handle)
 
+    tenant_id = ontology_guard.tenant_of(req.did_document, req.tenant_id)
+    ontology_guard.validate_agent_registration(
+        did=req.did,
+        display_name=ontology_guard.display_name_of(
+            did=req.did, handle=req.handle, document=req.did_document
+        ),
+        tenant_id=tenant_id,
+        document=req.did_document,
+    )
+    did_document = ontology_guard.with_tenant(req.did_document, tenant_id)
+
     row, outcome = await db.register_agent_offchain(
         state.pool,
         req.did,
         pubkey,
-        req.did_document,
+        did_document,
         req.handle,
     )
 
@@ -192,6 +207,7 @@ async def register_agent_offchain_endpoint(
         verification_tier=row.verification_tier,
         outcome=outcome,
         handle=req.handle,
+        tenant_id=tenant_id,
     )
 
 
@@ -212,13 +228,24 @@ async def register_agent_legacy(
     if existing:
         raise IdentityConflictError(f"agent {req.did} already registered")
 
-    row = await db.create_agent(
+    tenant_id = ontology_guard.tenant_of(req.did_document, req.tenant_id)
+    ontology_guard.validate_agent_registration(
+        did=req.did,
+        display_name=ontology_guard.display_name_of(
+            did=req.did, handle=req.handle, document=req.did_document
+        ),
+        tenant_id=tenant_id,
+        document=req.did_document,
+    )
+    did_document = ontology_guard.with_tenant(req.did_document, tenant_id)
+
+    row = await db.register_agent(
         state.pool,
         agent_id=req.did,
         ed25519_pubkey=ed_bytes,
         eth_address=eth_addr,
         verification_tier=1,
-        did_document=req.did_document,
+        did_document=did_document,
     )
 
     await db.claim_xns_handle(state.pool, req.handle, req.did)
@@ -228,6 +255,7 @@ async def register_agent_legacy(
         verification_tier=row.verification_tier,
         handle=req.handle,
         created_at=row.created_at,
+        tenant_id=tenant_id,
     )
 
 
@@ -301,13 +329,21 @@ async def get_agent_endpoint(
     )
 
 
+def _agent_tenant(a: Any) -> str | None:
+    return ontology_guard.tenant_of(getattr(a, "did_document", None))
+
+
 @router.get("/v1/agents", response_model=list[AgentSummary])
 async def list_agents_endpoint(
+    tenant: Optional[str] = Query(None, description="Only agents registered into this tenant"),
     state: AppState = Depends(get_state),
 ) -> list[AgentSummary]:
     agents = await db.list_agents(state.pool)
     result: list[AgentSummary] = []
     for a in agents:
+        agent_tenant = _agent_tenant(a)
+        if tenant is not None and agent_tenant != tenant:
+            continue
         handle = await db.get_xns_handle_for_agent(state.pool, a.id)
         result.append(
             AgentSummary(
@@ -318,6 +354,7 @@ async def list_agents_endpoint(
                 verification_tier=a.verification_tier,
                 created_at=a.created_at,
                 erc8004_binding_status=None,
+                tenant_id=agent_tenant,
             )
         )
     return result
@@ -325,17 +362,23 @@ async def list_agents_endpoint(
 
 @router.get("/v1/agents/snapshot")
 async def agent_directory_snapshot(
+    tenant: Optional[str] = Query(None, description="Only agents registered into this tenant"),
     state: AppState = Depends(get_state),
 ) -> dict[str, Any]:
-    agents = await db.list_agents(state.pool)
+    agents = [
+        a for a in await db.list_agents(state.pool)
+        if tenant is None or _agent_tenant(a) == tenant
+    ]
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),
+        "tenant_id": tenant,
         "agent_count": len(agents),
         "agents": [
             {
                 "id": a.id,
                 "verification_tier": a.verification_tier,
                 "created_at": a.created_at.isoformat(),
+                "tenant_id": _agent_tenant(a),
             }
             for a in agents
         ],

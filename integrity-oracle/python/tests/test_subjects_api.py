@@ -80,6 +80,27 @@ def test_open_registration_roundtrips(client_and_store):
     assert resolved.json()["document"]["keys"][0]["kid"] == "subject-1"
 
 
+def test_registration_carries_the_tenant(client_and_store):
+    """The tenant is signed in the envelope and round-trips through the store."""
+    client, _ = client_and_store
+    doc, subject_key = IdentityDocument.create()
+    envelope = build_registration_envelope(
+        doc,
+        subject_keypair=subject_key,
+        subject_kid="subject-1",
+        nonce=_challenge(client),
+        memory_root=MEMORY_ROOT,
+        tenant_id="jacob-v-universe-org",
+    )
+    res = client.post("/v1/subject/register", json={"envelope": envelope})
+    assert res.status_code == 201, res.text
+    assert res.json()["tenant_id"] == "jacob-v-universe-org"
+
+    resolved = client.get(f"/v1/subject/{doc.subject}")
+    assert resolved.status_code == 200
+    assert resolved.json()["tenant_id"] == "jacob-v-universe-org"
+
+
 def test_registration_without_a_memory_root_is_refused(client_and_store):
     """The gate the whole requirement rests on: no committed memory, no subject."""
     client, _ = client_and_store
