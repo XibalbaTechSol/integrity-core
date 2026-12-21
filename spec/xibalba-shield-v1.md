@@ -465,20 +465,24 @@ specification was drafted from for that material if it is needed later.
   constraint, evidence), not "replace CrowdStrike."
 - Not a second place AIS is computed, and not a second evidence-anchoring mechanism (§8, §11).
 - Not multi-OS at v1 — Linux-first is a scope decision (§3), not a claim of Windows/macOS
-  parity that does not exist.
+  parity that does not exist. The Shield Mesh runtime (control-plane client, bundle cache,
+  descriptor compiler, OPA overlay, MCP hooks) is portable and tested on macOS/Windows;
+  native sensors and EDR response remain Linux-only.
 - Not a content-inspection or DLP product — behavioral telemetry only (§6).
 
 ---
 
 ## 14. Status and Roadmap
 
-Status is maintained in the Shield repository README. As of 2026-08-06, the pure-Python core is real and tested: schemas, policy engine, agent core, all six guardrail hooks, local configuration loading/hot reload, CLI, and Integrity exporter. Linux process-exec and file-write eBPF probes are live-verified; TCP-connect is blocked by a BCC/kernel compatibility issue, and DNS observation is not built. Windows/macOS sensors, tenant cloud policy distribution, safe code auto-update, and Shield-specific compliance report polish remain planned or blocked as documented in the Shield README.
+Status is maintained in the Shield repository README. As of 2026-08-06, the pure-Python core is real and tested: schemas, policy engine, agent core, all six guardrail hooks, local configuration loading/hot reload, CLI, and Integrity exporter. Linux process-exec and file-write eBPF probes are live-verified; TCP-connect is blocked by a BCC/kernel compatibility issue, and DNS observation is not built. Windows/macOS sensors, safe code auto-update, and Shield-specific compliance report polish remain planned or blocked as documented in the Shield README.
+
+Update (2026-12-21): tenant-scoped signed policy distribution is now delivered by the Shield Mesh (`xibalba-shield/docs/design/immunity-mesh.md`, `docs/runbooks/shield-mesh.md`) — signed immunity bundles, verification with a rotating keyring, atomic cache with rollback, retraction and PostgreSQL parity. Cross-tenant/global sharing is implemented but disabled by default pending key custody and a per-tenant legal basis. Sensors and EDR response remain Linux-bound; the mesh runtime is portable to macOS/Windows.
 
 Roadmap phases:
 
 1. Linux enforcement baseline: keep process/file probes verified, unblock TCP-connect, design DNS observation, and add sensitive-path filters.
 2. Integrity registration and evidence closure: register the exporter DID with Oracle, verify audit-log/readback visibility, and re-run resource measurements with a clean registered DID.
-3. Policy distribution and update safety: signed policy bundles, tenant policy client, and safe code-update design with rollback.
+3. Policy distribution and update safety: signed policy bundles and the tenant policy client are delivered by the Shield Mesh (including rollback/retraction); safe code-update design remains.
 4. Pilot readiness: managed service packaging, default policy packs, operator runbooks, rollback/uninstall, and resource burn-in.
 5. Platform expansion: Windows ETW, macOS sensor, optional network appliance/container sensor, and SIEM/SOAR integrations.
 
