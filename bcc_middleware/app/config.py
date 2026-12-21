@@ -75,7 +75,7 @@ class Settings:
     # Test wizard) -- comma-separated, or "*". Without this, a browser fetch from a
     # different origin is blocked before it ever reaches an endpoint, even though a plain
     # curl (no CORS enforcement) works fine -- this was a real, previously-silent gap.
-    cors_allowed_origins: str = field(default_factory=lambda: os.getenv("CORS_ALLOWED_ORIGINS", "*"))
+    cors_allowed_origins: str = field(default_factory=lambda: os.getenv("CORS_ALLOWED_ORIGINS", "https://integrity-console-test.onrender.com"))
 
     # --- Admin API authentication (app/main.py::require_admin) ---
     # Bearer token for every /v1/admin/* route. UNSET MEANS THE ADMIN API IS DISABLED (503), not open:

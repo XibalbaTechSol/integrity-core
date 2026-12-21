@@ -1,0 +1,50 @@
+
+services:
+  - type: web
+    name: integrity-oracle
+    env: docker
+    plan: free
+    region: oregon
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: MANIFEST_PATH
+        value: /app/fleet_manifest_v2.txt
+      - key: DATABASE_URL
+        fromDatabase:
+          name: integrity-db
+          property: connectionString
+
+  - type: web
+    name: bcc-middleware
+    env: docker
+    plan: free
+    region: oregon
+    envVars:
+      - key: PORT
+        value: 8000
+      - key: ORACLE_URL
+        value: https://integrity-oracle.onrender.com
+      - key: REDIS_URL
+        fromService:
+          name: integrity-redis
+          property: connectionString
+
+  - type: web
+    name: integrity-opa
+    env: docker
+    plan: free
+    region: oregon
+    envVars:
+      - key: PORT
+        value: 8181
+
+databases:
+  - name: integrity-db
+    plan: free
+    region: oregon
+
+redis:
+  - name: integrity-redis
+    plan: free
+    region: oregon

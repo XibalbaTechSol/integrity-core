@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """
 Integrity CLI -- Typer entry point.
 
@@ -27,7 +29,7 @@ pinned endpoints), so it's intentionally left out here rather than rebuilt
 against guessed endpoints. Re-add it once/if a real backend contract for it
 exists.
 """
-from __future__ import annotations
+
 
 import json
 import os
