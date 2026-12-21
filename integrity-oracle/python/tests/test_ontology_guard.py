@@ -8,6 +8,7 @@ from integrity_oracle.ontology_guard import (
     display_name_of,
     tenant_of,
     validate_agent_registration,
+    validate_erc8004_binding,
     with_tenant,
 )
 
@@ -52,3 +53,32 @@ def test_malformed_registration_is_rejected_with_shape_reasons():
     message = str(caught.value)
     assert "agent-registration" in message
     assert "DID" in message or "display name" in message
+
+
+def test_valid_erc8004_binding_passes_the_shape():
+    validate_erc8004_binding(
+        subject_did=DID,
+        binding={
+            "chain_id": 84532,
+            "identity_registry_address": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+            "agent_token_id": "11428",
+            "binding_status": "verified",
+            "verified_at": "2026-12-19T21:24:26Z",
+            "nft_owner_address": "0x3a2eb29da70fac3222acd703bebdc6241854eeed",
+            "registration_sha256": "a" * 64,
+        },
+    )
+
+
+def test_erc8004_binding_rejects_verified_without_timestamp():
+    with pytest.raises(BadRequestError) as caught:
+        validate_erc8004_binding(
+            subject_did=DID,
+            binding={
+                "chain_id": 84532,
+                "identity_registry_address": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+                "agent_token_id": "11428",
+                "binding_status": "verified",
+            },
+        )
+    assert "erc8004-binding" in str(caught.value)

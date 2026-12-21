@@ -1710,3 +1710,121 @@ async def ais_history_buckets(
         ]
 
 
+@dataclass
+class Erc8004BindingRow:
+    agent_id: str
+    chain_id: int
+    identity_registry_address: str
+    agent_token_id: str
+    registration_uri: str
+    registration_sha256: str
+    nft_owner_address: str
+    agent_wallet_address: str | None
+    binding_status: str
+    verified_at: datetime
+    last_checked_at: datetime
+
+
+async def get_erc8004_binding(
+    pool: asyncpg.Pool,
+    agent_id: str,
+) -> Erc8004BindingRow | None:
+    query = """
+        SELECT agent_id, chain_id, identity_registry_address, agent_token_id,
+               registration_uri, registration_sha256, nft_owner_address,
+               agent_wallet_address, binding_status, verified_at, last_checked_at
+        FROM erc8004_identity_bindings
+        WHERE agent_id = $1
+    """
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(query, agent_id)
+        if not row:
+            return None
+        return Erc8004BindingRow(
+            agent_id=row["agent_id"],
+            chain_id=int(row["chain_id"]),
+            identity_registry_address=row["identity_registry_address"],
+            agent_token_id=str(row["agent_token_id"]),
+            registration_uri=row["registration_uri"],
+            registration_sha256=row["registration_sha256"],
+            nft_owner_address=row["nft_owner_address"],
+            agent_wallet_address=row["agent_wallet_address"],
+            binding_status=row["binding_status"],
+            verified_at=row["verified_at"],
+            last_checked_at=row["last_checked_at"],
+        )
+
+
+async def list_erc8004_binding_statuses(pool: asyncpg.Pool) -> dict[str, str]:
+    query = "SELECT agent_id, binding_status FROM erc8004_identity_bindings"
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(query)
+        return {str(r["agent_id"]): str(r["binding_status"]) for r in rows}
+
+
+async def upsert_erc8004_binding(
+    pool: asyncpg.Pool,
+    *,
+    agent_id: str,
+    chain_id: int,
+    identity_registry_address: str,
+    agent_token_id: str,
+    registration_uri: str,
+    registration_sha256: str,
+    nft_owner_address: str,
+    agent_wallet_address: str | None,
+    binding_status: str = "verified",
+    verified_at: datetime | None = None,
+) -> Erc8004BindingRow:
+    ts = verified_at or datetime.now(timezone.utc)
+    query = """
+        INSERT INTO erc8004_identity_bindings (
+            agent_id, chain_id, identity_registry_address, agent_token_id,
+            registration_uri, registration_sha256, nft_owner_address,
+            agent_wallet_address, binding_status, verified_at, last_checked_at
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
+        ON CONFLICT (agent_id) DO UPDATE SET
+            chain_id = EXCLUDED.chain_id,
+            identity_registry_address = EXCLUDED.identity_registry_address,
+            agent_token_id = EXCLUDED.agent_token_id,
+            registration_uri = EXCLUDED.registration_uri,
+            registration_sha256 = EXCLUDED.registration_sha256,
+            nft_owner_address = EXCLUDED.nft_owner_address,
+            agent_wallet_address = EXCLUDED.agent_wallet_address,
+            binding_status = EXCLUDED.binding_status,
+            verified_at = EXCLUDED.verified_at,
+            last_checked_at = EXCLUDED.last_checked_at
+        RETURNING agent_id, chain_id, identity_registry_address, agent_token_id,
+                  registration_uri, registration_sha256, nft_owner_address,
+                  agent_wallet_address, binding_status, verified_at, last_checked_at
+    """
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            query,
+            agent_id,
+            int(chain_id),
+            identity_registry_address,
+            str(agent_token_id),
+            registration_uri,
+            registration_sha256,
+            nft_owner_address,
+            agent_wallet_address,
+            binding_status,
+            ts,
+        )
+        return Erc8004BindingRow(
+            agent_id=row["agent_id"],
+            chain_id=int(row["chain_id"]),
+            identity_registry_address=row["identity_registry_address"],
+            agent_token_id=str(row["agent_token_id"]),
+            registration_uri=row["registration_uri"],
+            registration_sha256=row["registration_sha256"],
+            nft_owner_address=row["nft_owner_address"],
+            agent_wallet_address=row["agent_wallet_address"],
+            binding_status=row["binding_status"],
+            verified_at=row["verified_at"],
+            last_checked_at=row["last_checked_at"],
+        )
+
+

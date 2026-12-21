@@ -107,9 +107,34 @@ def validate_agent_registration(
         raise BadRequestError(f"agent registration rejected by ontology: {exc}") from exc
 
 
+def validate_erc8004_binding(
+    *,
+    subject_did: str,
+    binding: dict[str, Any],
+) -> None:
+    """Validate an ERC-8004 binding against the v0.7 ``erc8004-binding`` shape."""
+    try:
+        from integrity_sdk import ontology as sdk_ontology
+    except ImportError as exc:  # pragma: no cover - module always importable
+        logger.warning("erc8004 binding ontology gate unavailable: %s", exc)
+        return
+
+    try:
+        sdk_ontology.validate_erc8004_binding(
+            binding, subject_did=subject_did, raise_on_fail=True
+        )
+    except ImportError as exc:  # xibalba-ontology not installed in this deployment
+        logger.warning("erc8004 binding ontology gate unavailable: %s", exc)
+    except sdk_ontology.Erc8004BindingInvalid as exc:
+        from integrity_oracle.error import BadRequestError
+
+        raise BadRequestError(f"erc8004 binding rejected by ontology: {exc}") from exc
+
+
 __all__ = [
     "display_name_of",
     "tenant_of",
     "validate_agent_registration",
+    "validate_erc8004_binding",
     "with_tenant",
 ]

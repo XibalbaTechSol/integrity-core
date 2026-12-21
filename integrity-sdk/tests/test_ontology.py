@@ -59,6 +59,76 @@ def test_agent_registration_rejects_malformed_did():
         )
 
 
+def test_erc8004_binding_conforms_when_verified_with_timestamp():
+    from integrity_sdk.ontology import validate_erc8004_binding
+
+    result = validate_erc8004_binding(
+        {
+            "chain_id": 84532,
+            "identity_registry_address": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+            "agent_token_id": "11428",
+            "binding_status": "verified",
+            "verified_at": "2026-12-19T21:24:26.810847Z",
+            "nft_owner_address": "0x3a2eb29da70fac3222acd703bebdc6241854eeed",
+            "agent_wallet_address": "0x3a2eb29da70fac3222acd703bebdc6241854eeed",
+            "registration_uri": "https://agent.xibalba.solutions/reg.json",
+            "registration_sha256": "c" * 64,
+        },
+        subject_did="did:integrity:agent:g6r7tjfcwabqa4wgt6w5gdgxtu",
+    )
+    assert result.conforms, result.messages()
+    assert result.shape == "erc8004-binding"
+
+
+@pytest.mark.parametrize("state", ["pending", "revoked"])
+def test_erc8004_binding_allows_pending_and_revoked_without_verified_at(state: str):
+    from integrity_sdk.ontology import validate_erc8004_binding
+
+    result = validate_erc8004_binding(
+        {
+            "chain_id": 84532,
+            "registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+            "token_id": 11428,
+            "binding_state": state,
+        },
+        subject_did="did:integrity:agent:g6r7tjfcwabqa4wgt6w5gdgxtu",
+    )
+    assert result.conforms, result.messages()
+
+
+def test_erc8004_binding_rejects_verified_without_verified_at():
+    from integrity_sdk.ontology import Erc8004BindingInvalid, validate_erc8004_binding
+
+    with pytest.raises(Erc8004BindingInvalid) as caught:
+        validate_erc8004_binding(
+            {
+                "chain_id": 84532,
+                "registry": "0x8004A818BFB912233c491871b3d84c89A494BD9e",
+                "token_id": 11428,
+                "binding_state": "BindingVerified",
+            },
+            subject_did="did:integrity:agent:g6r7tjfcwabqa4wgt6w5gdgxtu",
+            raise_on_fail=True,
+        )
+    assert any("verified" in r["message"].lower() for r in caught.value.reasons)
+
+
+def test_erc8004_binding_rejects_bad_registry_address():
+    from integrity_sdk.ontology import Erc8004BindingInvalid, validate_erc8004_binding
+
+    with pytest.raises(Erc8004BindingInvalid):
+        validate_erc8004_binding(
+            {
+                "chain_id": 84532,
+                "registry": "not-an-address",
+                "token_id": 11428,
+                "binding_state": "pending",
+            },
+            subject_did="did:integrity:agent:g6r7tjfcwabqa4wgt6w5gdgxtu",
+            raise_on_fail=True,
+        )
+
+
 def test_proposal_graph_from_hook_conforms():
     import xibalba_ontology as xo
 

@@ -145,6 +145,11 @@ class LinkErc8004Request(BaseModel):
     token_id: int
     registry_address: str
     chain_id: int
+    registration_uri: str = ""
+    registration_sha256: Optional[str] = None
+    nft_owner_address: Optional[str] = None
+    agent_wallet_address: Optional[str] = None
+    binding_status: str = "verified"
 
 
 def validate_xns_handle(handle: str) -> None:
@@ -339,6 +344,7 @@ async def list_agents_endpoint(
     state: AppState = Depends(get_state),
 ) -> list[AgentSummary]:
     agents = await db.list_agents(state.pool)
+    binding_statuses = await db.list_erc8004_binding_statuses(state.pool)
     result: list[AgentSummary] = []
     for a in agents:
         agent_tenant = _agent_tenant(a)
@@ -353,7 +359,7 @@ async def list_agents_endpoint(
                 name=None,
                 verification_tier=a.verification_tier,
                 created_at=a.created_at,
-                erc8004_binding_status=None,
+                erc8004_binding_status=binding_statuses.get(a.id),
                 tenant_id=agent_tenant,
             )
         )
@@ -583,14 +589,25 @@ async def get_agent_baas_endpoint(
 async def get_erc8004_identity_endpoint(
     id: str = Path(..., description="Agent DID"),
     state: AppState = Depends(get_state),
-) -> dict[str, Any]:
+) -> dict[str, Any] | None:
     row = await db.get_agent(state.pool, id)
     if not row:
         raise AgentNotFoundError(id)
+    binding = await db.get_erc8004_binding(state.pool, id)
+    if not binding:
+        return None
     return {
-        "agent_id": id,
-        "linked": False,
-        "erc8004": None,
+        "agent_id": binding.agent_id,
+        "chain_id": binding.chain_id,
+        "identity_registry_address": binding.identity_registry_address,
+        "agent_token_id": binding.agent_token_id,
+        "registration_uri": binding.registration_uri,
+        "registration_sha256": binding.registration_sha256,
+        "nft_owner_address": binding.nft_owner_address,
+        "agent_wallet_address": binding.agent_wallet_address,
+        "binding_status": binding.binding_status,
+        "verified_at": binding.verified_at.isoformat(),
+        "last_checked_at": binding.last_checked_at.isoformat(),
     }
 
 
@@ -603,10 +620,53 @@ async def link_erc8004_identity_endpoint(
     row = await db.get_agent(state.pool, id)
     if not row:
         raise AgentNotFoundError(id)
+    now = datetime.now(timezone.utc)
+    binding_status = req.binding_status.strip().lower()
+    if binding_status not in {"verified", "stale", "transfer_conflict"}:
+        raise BadRequestError(
+            "binding_status must be one of: verified, stale, transfer_conflict"
+        )
+    ontology_guard.validate_erc8004_binding(
+        subject_did=id,
+        binding={
+            "chain_id": req.chain_id,
+            "identity_registry_address": req.registry_address,
+            "agent_token_id": str(req.token_id),
+            "registration_uri": req.registration_uri or None,
+            "registration_sha256": req.registration_sha256 or None,
+            "nft_owner_address": req.nft_owner_address or None,
+            "agent_wallet_address": req.agent_wallet_address or None,
+            "binding_status": binding_status,
+            "verified_at": now.isoformat() if binding_status == "verified" else None,
+        },
+    )
+    if not req.registration_sha256 or not req.nft_owner_address:
+        raise BadRequestError(
+            "registration_sha256 and nft_owner_address are required to store an ERC-8004 binding"
+        )
+    binding = await db.upsert_erc8004_binding(
+        state.pool,
+        agent_id=id,
+        chain_id=req.chain_id,
+        identity_registry_address=req.registry_address,
+        agent_token_id=str(req.token_id),
+        registration_uri=req.registration_uri,
+        registration_sha256=req.registration_sha256,
+        nft_owner_address=req.nft_owner_address,
+        agent_wallet_address=req.agent_wallet_address,
+        binding_status=binding_status,
+        verified_at=now,
+    )
     return {
-        "agent_id": id,
-        "status": "linked",
-        "token_id": req.token_id,
-        "registry_address": req.registry_address,
-        "chain_id": req.chain_id,
+        "agent_id": binding.agent_id,
+        "chain_id": binding.chain_id,
+        "identity_registry_address": binding.identity_registry_address,
+        "agent_token_id": binding.agent_token_id,
+        "registration_uri": binding.registration_uri,
+        "registration_sha256": binding.registration_sha256,
+        "nft_owner_address": binding.nft_owner_address,
+        "agent_wallet_address": binding.agent_wallet_address,
+        "binding_status": binding.binding_status,
+        "verified_at": binding.verified_at.isoformat(),
+        "last_checked_at": binding.last_checked_at.isoformat(),
     }
