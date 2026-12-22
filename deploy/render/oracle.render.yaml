@@ -29,6 +29,8 @@ services:
         value: /deployments.baseSepolia.json
       - key: ORACLE_API_KEY   # shared secret for internal endpoints; set in the dashboard.
         sync: false
+      - key: ATTESTER_PRIVATE_KEY   # secp256k1 key of the AgentRegistry ATTESTER_ROLE signer; set in the dashboard.
+        sync: false                 # Unset: on-chain registration returns 503 "attester key is not configured".
       - key: TELEMETRY_RATE_LIMIT_PER_MINUTE
         value: "600"
       - key: PHI_BACKSTOP_MODE

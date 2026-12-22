@@ -4604,3 +4604,6 @@ integrity-core consumer wiring (this branch):
   of surfacing the node's raw "insufficient funds" error.
 - Entity updated: integrity-cli. Interface contract §4.1 notes the optional
   `harness`/`name` document members.
+- Render blueprint declares `ATTESTER_PRIVATE_KEY` (`sync: false`) and the
+  Oracle-on-Render runbook explains that on-chain registration returns 503
+  without it.
