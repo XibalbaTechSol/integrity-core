@@ -276,3 +276,104 @@ def load_evm_address(name: str = "default") -> Optional[str]:
     if not raw_address:
         return None
     return to_checksum_address("0x" + raw_address.removeprefix("0x"))
+
+
+# ---------------------------------------------------------------------------
+# Inventory: where every EVM key lives, without reading any key material
+# ---------------------------------------------------------------------------
+
+#: Extra roots scanned beside WALLET_DIR -- the pre-F2 flat identity store keeps
+#: legacy `*.wallet.json` keystores that were never migrated.
+_LEGACY_IDENTITY_DIR = Path.home() / ".integrity-cli" / "identity"
+
+
+def _keystore_address(path: Path) -> Optional[str]:
+    """The public address of a V3 keystore, or None when `path` is not one.
+
+    Reads only the unencrypted top-level `address` field; `crypto`/`keyring`
+    is required so an ordinary JSON file that happens to have an `address`
+    key is not mistaken for a wallet.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, dict) or not any(k in data for k in ("crypto", "Crypto", "keyring")):
+        return None
+    raw = data.get("address")
+    if not isinstance(raw, str) or not raw:
+        return None
+    try:
+        return to_checksum_address("0x" + raw.removeprefix("0x"))
+    except ValueError:
+        return None
+
+
+def _default_inventory_roots() -> list[Path]:
+    return [root for root in (WALLET_DIR, _LEGACY_IDENTITY_DIR) if root.exists()]
+
+
+def _default_password_roots() -> list[Path]:
+    integrity = Path.home() / ".integrity"
+    return [root for root in (integrity, integrity / "secrets") if root.exists()]
+
+
+def inventory(
+    *,
+    roots: Optional[list[Path]] = None,
+    password_roots: Optional[list[Path]] = None,
+) -> dict:
+    """Map every EVM keystore address to the files that hold it.
+
+    Read-only and password-free: a V3 keystore's `address` is public, so this
+    answers "which key is where" without unlocking anything, and it never
+    returns key material or password contents. Password files are listed by
+    name only, so an operator can see which secrets exist and where.
+
+    Repeated addresses are the point: the same key under two labels (e.g. a
+    daemon's name and a product name) reads as one address with two copies,
+    while an address with a single keystore has no second copy to fall back on.
+    """
+    scan_roots = _default_inventory_roots() if roots is None else [Path(r) for r in roots]
+    secret_roots = _default_password_roots() if password_roots is None else [Path(r) for r in password_roots]
+
+    by_address: dict[str, list[dict]] = {}
+    for root in scan_roots:
+        if not root.exists():
+            continue
+        for path in sorted(root.rglob("*.json")):
+            address = _keystore_address(path)
+            if address is None:
+                continue
+            name = path.parent.name if path.name == "keystore.json" else path.stem
+            by_address.setdefault(address, []).append({"name": name, "path": str(path)})
+
+    password_files: list[str] = []
+    for root in secret_roots:
+        if not root.exists():
+            continue
+        for path in sorted(root.rglob("*")):
+            if not path.is_file():
+                continue
+            lowered = path.name.lower()
+            if ("password" in lowered or "passwd" in lowered) and path.stat().st_size <= 4096:
+                text = str(path)
+                if text not in password_files:
+                    password_files.append(text)
+
+    addresses = [
+        {
+            "address": address,
+            "names": sorted({entry["name"] for entry in entries}),
+            "keystores": [entry["path"] for entry in entries],
+        }
+        for address, entries in sorted(by_address.items())
+    ]
+    return {
+        "wallet_home": str(WALLET_DIR),
+        "roots": [str(root) for root in scan_roots],
+        "addresses": addresses,
+        "duplicate_addresses": [item["address"] for item in addresses if len(item["keystores"]) > 1],
+        "single_copy": [item["address"] for item in addresses if len(item["keystores"]) == 1],
+        "password_files": password_files,
+    }

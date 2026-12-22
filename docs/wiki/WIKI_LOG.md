@@ -4593,3 +4593,11 @@ integrity-core consumer wiring (this branch):
 - Entity updated: integrity-oracle. Interface contract env list + `.env.example`
   updated. Deploy note: Render oracle autoDeploy is off — merging does not deploy;
   a manual deploy is required for the gate to take effect in production.
+
+## 2026-12-22 — `integrity wallet inventory`
+
+- New `wallet inventory [--json]`: groups EVM keystores by their public
+  address across `$INTEGRITY_WALLET_HOME` and the legacy
+  `~/.integrity-cli/identity` store, lists password files by name only, and
+  flags single-copy addresses. No password or key material is read.
+- Entity updated: integrity-cli.

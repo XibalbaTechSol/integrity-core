@@ -177,6 +177,14 @@ per-agent anchor -- now relies on `verifyLeaf`'s own `isAnchoredRoot` check, the
 guarantee, so it works correctly against B4's shared evidence anchor too.
 `tests/test_verify_decision_trace.py` (5/5).
 
+**`integrity wallet inventory`, 2026-12-22**: read-only, password-free map
+of every EVM keystore address. Scans `$INTEGRITY_WALLET_HOME` (default
+`~/.integrity/wallet`) plus the legacy flat `~/.integrity-cli/identity`
+store, groups copies by the keystore's public `address` field (one key under
+several labels is one row), lists password files by name only, and flags
+addresses held by exactly one keystore. It never reads key material or
+password contents.
+
 Related: [integrity-sdk](integrity-sdk.md),
 [agent primitives](../concepts/agent-primitives.md),
 [BCC](../concepts/bcc.md), [DID](../concepts/did.md).
