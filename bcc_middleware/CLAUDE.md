@@ -74,8 +74,8 @@ cheapest-and-most-certain-first:
     CONFIRMED locked-stake dispute; fails OPEN (unlike step 6) since it runs on every
     request, not just a narrow intent class -- see app/quarantine.py's docstring
 4c. ontology gate (app/ontology_gate.py) -- OFF by default (BCC_ONTOLOGY_GATE_MODE).
-    Projects the signed commitment to an xb:ActionProposal graph (xibalba-ontology v0.2.0,
-    pinned by git tag), runs the closed SHACL shape + agent-registered / action-authorized /
+    Projects the signed commitment to an xb:ActionProposal graph (xibalba-ontology v0.7.0,
+    pinned by git commit rev), runs the closed SHACL shape + agent-registered / action-authorized /
     zone-permits-action ASK preconditions over a TTL authority snapshot BEFORE policy.
     Fail-closed on unavailable inputs; only ONTOLOGY_NOT_AUTHORIZED trips the breaker.
     Requires BCC_ONTOLOGY_TENANT_ID + BCC_ONTOLOGY_GRANTS_FILE to start in shadow/enforce.
