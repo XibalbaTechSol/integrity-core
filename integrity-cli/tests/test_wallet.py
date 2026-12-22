@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from integrity_cli import identity, wallet
@@ -53,6 +56,40 @@ def test_corrupted_keystore_raises_typed_error():
 
     with pytest.raises(wallet.CorruptedKeystoreError):
         wallet.generate_or_load_evm_wallet("agent-a")
+
+
+def test_inventory_groups_one_address_across_labels():
+    account = wallet.generate_or_load_evm_wallet("agent-a")
+    alias = wallet.wallet_dir("agent-a-alias")
+    alias.mkdir(parents=True)
+    (alias / "keystore.json").write_text(_keystore_path("agent-a").read_text())
+
+    inv = wallet.inventory(roots=[wallet.WALLET_DIR], password_roots=[])
+
+    row = next(item for item in inv["addresses"] if item["address"] == account.address)
+    assert len(row["keystores"]) == 2
+    assert account.address in inv["duplicate_addresses"]
+
+
+def test_inventory_lists_password_files_by_name_only(tmp_path):
+    wallet.generate_or_load_evm_wallet("agent-a")
+    secrets = tmp_path / "secrets"
+    secrets.mkdir()
+    (secrets / "agent-a-wallet-password.txt").write_text("super-secret-value")
+
+    inv = wallet.inventory(roots=[wallet.WALLET_DIR], password_roots=[secrets])
+
+    assert [Path(p).name for p in inv["password_files"]] == ["agent-a-wallet-password.txt"]
+    assert "super-secret-value" not in json.dumps(inv)
+
+
+def test_inventory_skips_a_corrupted_keystore():
+    wallet.generate_or_load_evm_wallet("agent-a")
+    _keystore_path("agent-a").write_text("{not valid json")
+
+    inv = wallet.inventory(roots=[wallet.WALLET_DIR], password_roots=[])
+
+    assert inv["addresses"] == []
 
 
 def test_load_evm_address_raises_typed_error_on_corrupted_keystore():

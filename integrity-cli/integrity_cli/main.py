@@ -420,6 +420,43 @@ def wallet_address(
     console.print(addr)
 
 
+@wallet_app.command("inventory")
+def wallet_inventory(
+    json_output: bool = typer.Option(False, "--json", help=output.JSON_OPTION_HELP),
+) -> None:
+    """
+    List every EVM keystore address and where its copies live.
+
+    Read-only and password-free: keystore addresses are public, so no key is
+    unlocked and no password is read. Password files are listed by name only.
+    An address held by one keystore has no second copy; an address held by
+    several is the same key under different labels.
+    """
+    rep = output.Reporter("wallet", "inventory", json_mode=json_output)
+    data = wallet.inventory()
+    if json_output:
+        rep.result(data)
+        return
+
+    rep.info(f"Wallet home: {data['wallet_home']}")
+    if not data["addresses"]:
+        rep.info("[yellow]no EVM keystores found[/yellow]")
+    for item in data["addresses"]:
+        copies = len(item["keystores"])
+        rep.info(f"{item['address']}  ({copies} keystore{'s' if copies != 1 else ''})  {', '.join(item['names'])}")
+        for path in item["keystores"]:
+            rep.info(f"    {path}")
+    if data["password_files"]:
+        rep.info("Password files (contents never read):")
+        for path in data["password_files"]:
+            rep.info(f"    {path}")
+    if data["single_copy"]:
+        rep.info(
+            f"[yellow]{len(data['single_copy'])} address(es) exist in exactly one keystore[/yellow]"
+            " -- a single deleted file loses that key"
+        )
+
+
 # --------------------------------------------------------------------------
 # config
 # --------------------------------------------------------------------------
