@@ -200,6 +200,13 @@ guardian address, the RPC and the keystore to fund. `integrity memory add/search
 accepts a v1 key identity's `agent.did.json` as well as a v2 subject document:
 the engine derives the `self` namespace from the principal's subject string,
 and a `did:integrity:<fingerprint>` key DID is a valid subject.
+**`identity from-mnemonic`, 2026-12-22**: derives one Ed25519 DID identity
+and one EVM wallet keystore from a single BIP39 mnemonic, read from a hidden
+prompt and never taken as an argument. Ed25519 uses SLIP-0010 at
+`m/44'/0'/0'/0'` (verified against the spec's test vectors); the EVM account
+uses BIP44 `m/44'/60'/0'/0/<index>`. One backup, two keys kept in two trust
+domains. Requires `INTEGRITY_WALLET_PASSWORD`, and refuses an existing
+identity or wallet without `--force`.
 
 Related: [integrity-sdk](integrity-sdk.md),
 [agent primitives](../concepts/agent-primitives.md),
