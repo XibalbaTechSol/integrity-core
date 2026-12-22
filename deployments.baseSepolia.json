@@ -1,70 +1,14 @@
 {
+  "_source": "Mirror of repo-root deployments.baseSepolia.json (singletons subset). Do NOT hand-edit addresses here \u2014 re-copy from the root file after a genesis/incremental deploy. Per-agent primitive addresses (Slasher, StateAnchor, etc.) are intentionally NOT here; they are resolved live from XibalbaAgentRegistry via oracle.getAgent().primitives.",
   "chainId": 84532,
-  "cloneTemplates": {
-    "AgentProfile": "0x46b0CC115ea15C27052ee8d524Ee300e90B3Bf31",
-    "ComplianceGate": "0xf973cfB78215c9bc7e1f1DC2B5D3A45ad436AbfA",
-    "IntegrityMarket": "0x73f7B9C4Fdb83d3Cd09512737a8756aEF4794172",
-    "ReputationRegistry": "0xd362eC37F74bfef79184dB3bBC16E2EC0272a2Ef",
-    "Slasher": "0xf182E30215E568ba9570872d4F65bB6EEf5825f4",
-    "VerifierRegistry": "0x09D034BE2D98A36a5B8637f282814F9D2c23a4Bf"
-  },
-  "domains": {
-    "general.integrity": "0x595cceb222da8b2d14f13ddd254b38c4c99285925da5d4f854461514dad57e00",
-    "healthcare.integrity": "0x83064d690f7098fe67923a009c2f7ee6651571d8fbf9071c0c0a340c1ebf63a7"
-  },
-  "experimentalPhase1Reference": {
-    "IntegrityAccount": "0x25858C53818E777C5569163F2e05570314fC947d",
-    "IntegrityKernel": "0x3e05E67Fb6dd3eE382eD24150141ffcBE2C9c338",
-    "ReputationRegistry": "0x5f235388aD02bc7c5426B7f8d2773a17DeB9A616",
-    "deployedFromCommit": "10ff4ad44d087f589f6e305e08c925ab6d0feaa7",
-    "disclosure": "EXPERIMENTAL, NOT AUDITED, NOT integrated with XibalbaAgentRegistry or any real agent. See PRODUCTION_GAPS.md and README.md before treating as production.",
-    "status": "ARCHIVED 2026-11-16: kernel source removed from main (tag kernel-phase1-archive, docs/archive/2026-11/kernel-phase1/README.md); contracts remain on-chain, unused. Was LEGACY: built from the pre-A4 IntegrityKernel (11-argument constructor with the removed adapter-registry hook; assurance tier always required). Not redeployed; source no longer matches. See docs/EXECUTION_PLAN.md A4."
-  },
-  "experimentalPhase2LicenceReference": {
-    "AdapterRegistry": "0x41aCE438fA1550D095d4DC4563D07c8252522105",
-    "LicenceAccountImplementation": "0x168b31620f535ff6B33Fd4Abff92b1427eb55beE",
-    "LicenceEconomy": "0x8E0E480275c030542108eb38d24cD24D985aDd97",
-    "LicencePaymaster": "0xf50f52B64fD0ED724c5cE8E706bD9784eDadeD68",
-    "LicenceToken": "0x9d6d2F3F7CE910DaE6E66E36e5c6437A985d4dA4",
-    "SpendBudgetAdapter": "0xc7F7E68ABFe7B8Cb2162b867c3Db18785Ee7161f",
-    "adapterAuthorBps": 2000,
-    "adapterCumulativeBudget": 10000000000000000000,
-    "adapterGasBound": 100000,
-    "adapterPerOperationBudget": 1000000000000000000,
-    "buybackBps": 2000,
-    "deployedFromCommit": "unknown",
-    "disclosure": "EXPERIMENTAL, NOT AUDITED, illustrative terms only, not a commercial licence offer. See PRODUCTION_GAPS.md before treating as production.",
-    "licenceEndTime": 1790561944,
-    "licenceStartTime": 1787969944,
-    "owner": "0x7530bd7Cb142C50d5cC742EdF02263f368e89E2f",
-    "paymasterAccountAllowlisted": true,
-    "paymasterMaxCost": 10000000000000000,
-    "protocolFeeBps": 100,
-    "protocolFeeRecipient": "0x8E0E480275c030542108eb38d24cD24D985aDd97",
-    "royaltyPricePerUnitWei": 100000000000000,
-    "salt": "0x0000000000000000000000000000000000000000000000000000000000000000",
-    "stakerBps": 3000,
-    "tokenBoundAccount": "0x62526e8B67F04A5ea3F09Bd48C171A7e1dBA7373",
-    "tokenId": 1,
-    "treasuryBps": 3000,
-    "volumeCapTotal": 1000
-  },
-  "network": "base-sepolia",
+  "network": "baseSepolia",
   "rpcUrl": "https://sepolia.base.org",
   "explorerUrl": "https://sepolia.basescan.org",
-  "protocolAddresses": {
-    "arbitrator": "0x7530bd7Cb142C50d5cC742EdF02263f368e89E2f",
-    "disputer": "0x7530bd7Cb142C50d5cC742EdF02263f368e89E2f",
-    "funderWallet": "0x67bA5D723E1F5517afF7eb980E2f73a9e17aD556",
-    "governance": "0x7530bd7Cb142C50d5cC742EdF02263f368e89E2f",
-    "oracleSigner": "0x7530bd7Cb142C50d5cC742EdF02263f368e89E2f",
-    "resolverSigner": "0x67bA5D723E1F5517afF7eb980E2f73a9e17aD556"
-  },
   "singletons": {
     "A2ACapitalPool": "0x388D0180725E0F757C6Ef01ef0474E718faA3776",
     "AgentPrimitivesFactory": "0x706818f86042BcAAAfAa8557cc4057061FeC60D9",
     "CoveredEntityRegistry": "0x3E42C072BA8Ca6EE6E86c8DB011eB4063b8aac07",
-    "DomainRegistry": "0xC1aee61b8826d79c21a335Fb1777cA372Bea1Ba0",
+    "DomainRegistry": "0x2320f865b32cC9bbC114678EF665DfEe89fFf292",
     "EHRGate": "0x684E31dc51667E37803EBeA7a781172A27D55B16",
     "HIPAAGuardrailRegistry": "0x4436145db9EF05FA91cDEEF69b9bB5aa65e113ce",
     "IntegrityGovernance": "0x62ef8A3B42b07FDee7498199696dae31AC2A9255",
@@ -73,6 +17,44 @@
     "SmartBAAFactory": "0xf791059A9E77734f3fd7dffC1ca35728547608eb",
     "UltraPlonkVerifier": "0x565184C507CD2c22a0c95f914c9034C8F289818A",
     "XibalbaAgentRegistry": "0x72e21e44AdD6d6e7CAa02eaedF078630afC40819",
-    "XibalbaNameService": "0x71f42aC04781c41e007e7f03244235341ce15cc8"
+    "XibalbaNameService": "0x16973981bE90Aa8279135641267DE1cC80A027E8",
+    "AgentRegistry": "0x6b8198Ba6d505EBd37821C4836a131C700AB147E",
+    "AISRegistry": "0x56efbbDB0E6f89e32D81dd6506AfDC5Ab3DE5007",
+    "SafeOperationContext": "0xE3D09B63aAA7b9c81C78C299851b7AD75F2040A8",
+    "StakeVault": "0x618f20B266BD32f2A9e583B4D98363F76A6D0806",
+    "IntegrityHook": "0xE8d7B4051ab75733Ad086AEcedb9E82DD0d27CB3",
+    "SafeAccountVerifier": "0x75F9945b29FA4FBC5C6825648630555F490cEE81"
+  },
+  "protocolAddresses": {
+    "oracleSigner": "0x7530bd7Cb142C50d5cC742EdF02263f368e89E2f",
+    "arbitrator": "0x7530bd7Cb142C50d5cC742EdF02263f368e89E2f"
+  },
+  "domains": {
+    "general.integrity": "0x595cceb222da8b2d14f13ddd254b38c4c99285925da5d4f854461514dad57e00",
+    "healthcare.integrity": "0x83064d690f7098fe67923a009c2f7ee6651571d8fbf9071c0c0a340c1ebf63a7"
+  },
+  "_synced_from_commit": "1aaf1f9",
+  "experimentalPhase1Reference": {
+    "IntegrityAccount": "0x25858C53818E777C5569163F2e05570314fC947d",
+    "IntegrityKernel": "0x3e05E67Fb6dd3eE382eD24150141ffcBE2C9c338",
+    "ReputationRegistry": "0x5f235388aD02bc7c5426B7f8d2773a17DeB9A616",
+    "deployedFromCommit": "10ff4ad44d087f589f6e305e08c925ab6d0feaa7",
+    "disclosure": "EXPERIMENTAL, NOT AUDITED, NOT integrated with XibalbaAgentRegistry or any real agent. See PRODUCTION_GAPS.md and README.md before treating as production."
+  },
+  "experimentalPhase2LicenceReference": {
+    "LicenceAccountImplementation": "0x168b31620f535ff6B33Fd4Abff92b1427eb55beE",
+    "LicenceToken": "0x9d6d2F3F7CE910DaE6E66E36e5c6437A985d4dA4",
+    "deployedFromCommit": "unknown",
+    "disclosure": "EXPERIMENTAL, NOT AUDITED, illustrative terms only, not a commercial licence offer. See PRODUCTION_GAPS.md before treating as production.",
+    "licenceEndTime": 1790561944,
+    "licenceStartTime": 1787969944,
+    "owner": "0x7530bd7Cb142C50d5cC742EdF02263f368e89E2f",
+    "protocolFeeBps": 100,
+    "protocolFeeRecipient": "0x8E0E480275c030542108eb38d24cD24D985aDd97",
+    "royaltyPricePerUnitWei": 100000000000000,
+    "salt": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "tokenBoundAccount": "0x62526e8B67F04A5ea3F09Bd48C171A7e1dBA7373",
+    "tokenId": 1,
+    "volumeCapTotal": 1000
   }
 }
