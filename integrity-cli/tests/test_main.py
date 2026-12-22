@@ -173,6 +173,64 @@ def test_register_flags_override_stored_harness(monkeypatch):
     assert calls[0]["did_document"]["name"] == "Codex"
 
 
+def test_handle_slug_normalizes_to_the_oracle_rule():
+    from integrity_cli.main import _handle_slug
+
+    assert _handle_slug("OpenCode Harness!") == "opencode-harness"
+    assert _handle_slug("9lives") == "agent-9lives"  # must start with a letter
+    assert _handle_slug(None, "") == "agent"
+    assert len(_handle_slug("a" * 100)) == 32
+
+
+def _stub_availability(monkeypatch, taken=()):
+    from integrity_sdk.xns import HandleAvailability
+
+    checked = []
+
+    def fake(oracle_url, handle, **kwargs):
+        checked.append(handle)
+        available = handle not in taken
+        return HandleAvailability(
+            handle=handle, available=available, valid=True,
+            directory_available=available, onchain="free", suggestions=(),
+        )
+
+    monkeypatch.setattr("integrity_sdk.xns.check_handle_availability", fake)
+    return checked
+
+
+def test_register_mints_a_handle_when_omitted(monkeypatch):
+    calls = _stub_register_offchain(monkeypatch)
+    checked = _stub_availability(monkeypatch)
+    runner.invoke(app, ["identity", "new"])
+    result = runner.invoke(app, ["register", "--name", "OpenCode"])
+    assert result.exit_code == 0, result.stdout
+    assert calls[0]["handle"] == "opencode"
+    assert checked == ["opencode"]
+
+
+def test_register_falls_back_to_a_numbered_handle_when_taken(monkeypatch):
+    calls = _stub_register_offchain(monkeypatch)
+    _stub_availability(monkeypatch, taken={"opencode"})
+    runner.invoke(app, ["identity", "new"])
+    result = runner.invoke(app, ["register", "--name", "OpenCode"])
+    assert result.exit_code == 0, result.stdout
+    assert calls[0]["handle"] == "opencode-1"
+
+
+def test_register_uses_an_explicit_handle_without_checking(monkeypatch):
+    calls = _stub_register_offchain(monkeypatch)
+
+    def must_not_check(*_a, **_k):
+        raise AssertionError("an explicit --handle must not be availability-checked")
+
+    monkeypatch.setattr("integrity_sdk.xns.check_handle_availability", must_not_check)
+    runner.invoke(app, ["identity", "new"])
+    result = runner.invoke(app, ["register", "--handle", "my-bot"])
+    assert result.exit_code == 0, result.stdout
+    assert calls[0]["handle"] == "my-bot"
+
+
 def test_register_onchain_refuses_v2_subject_instead_of_ignoring_the_flag(monkeypatch, tmp_path):
     from integrity_cli.subject_cmd import DID_FILE_VERSION
 

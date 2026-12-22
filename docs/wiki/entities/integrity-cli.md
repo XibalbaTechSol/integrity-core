@@ -177,6 +177,16 @@ per-agent anchor -- now relies on `verifyLeaf`'s own `isAnchoredRoot` check, the
 guarantee, so it works correctly against B4's shared evidence anchor too.
 `tests/test_verify_decision_trace.py` (5/5).
 
+**Automatic XNS handle minting, 2026-12-22**: `register` no longer leaves an
+agent unaddressable by name when `--handle` is omitted. It derives a handle
+from `--name` (else the identity label), normalizes it to the Oracle's
+`validate_xns_handle` rule (3-32 chars, leading lowercase letter), checks it
+through `integrity_sdk.xns.check_handle_availability` (the Oracle's single
+directory + on-chain answer), and tries numbered variants when taken. An
+explicit `--handle` is used verbatim with no check; a failed availability
+check degrades to the derived stem because the Oracle's insert is still
+authoritative.
+
 **Harness attribution and on-chain registration preflight, 2026-12-22**:
 `identity new` accepts `--harness`/`--display-name`, and `register` accepts
 `--harness`/`--name`; both are carried in the DID document sent to the Oracle

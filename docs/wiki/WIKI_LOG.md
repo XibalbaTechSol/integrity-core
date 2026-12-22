@@ -4607,3 +4607,6 @@ integrity-core consumer wiring (this branch):
 - Render blueprint declares `ATTESTER_PRIVATE_KEY` (`sync: false`) and the
   Oracle-on-Render runbook explains that on-chain registration returns 503
   without it.
+- `register` now mints an XNS handle when `--handle` is omitted: normalized
+  from `--name`/identity, checked via `integrity_sdk.xns`, numbered fallback
+  when taken. An explicit handle is never availability-checked.

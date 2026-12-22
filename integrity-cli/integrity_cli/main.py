@@ -629,13 +629,95 @@ def init(
     )
 
 
+_HANDLE_MAX_LEN = 32
+
+
+def _handle_slug(*candidates: Optional[str]) -> str:
+    """A valid XNS handle stem from the first usable candidate.
+
+    The Oracle's rules (`validate_xns_handle`): 3-32 chars, starts with a
+    lowercase letter, then lowercase letters, digits, '.', '-' or '_'.
+    """
+    import re
+
+    for raw in candidates:
+        if not raw:
+            continue
+        slug = re.sub(r"[^a-z0-9._-]+", "-", raw.strip().lower())
+        slug = re.sub(r"-{2,}", "-", slug).strip("._-")
+        if not slug:
+            continue
+        if not slug[0].isalpha():
+            slug = f"agent-{slug}"
+        slug = slug[:_HANDLE_MAX_LEN].strip("._-")
+        if len(slug) >= 3:
+            return slug
+    return "agent"
+
+
+def _resolve_registration_handle(
+    rep: output.Reporter,
+    oracle_url: str,
+    requested: Optional[str],
+    *,
+    identity_name: str,
+    display_name: Optional[str],
+) -> str:
+    """The handle a registration will claim: the operator's, or a minted free one.
+
+    Registration used to leave `handle` empty unless the operator remembered
+    `--handle`, which made an otherwise complete agent unaddressable by name.
+    With no explicit handle we derive one from the agent's display name or
+    identity label, check it through the Oracle's single availability
+    implementation (directory + on-chain XNS), and fall back to numbered
+    variants. A failed check never blocks registration: the Oracle's own
+    insert remains authoritative.
+    """
+    if requested:
+        return requested
+
+    from integrity_sdk.xns import XnsAvailabilityError, check_handle_availability
+
+    base = _handle_slug(display_name, identity_name)
+    candidates = [base]
+    for n in range(1, 5):
+        stem = base[: _HANDLE_MAX_LEN - len(str(n)) - 1].rstrip("._-")
+        candidates.append(f"{stem}-{n}")
+    try:
+        for candidate in candidates:
+            availability = check_handle_availability(oracle_url, candidate)
+            for suggestion in availability.suggestions:
+                if suggestion not in candidates:
+                    candidates.append(suggestion)
+            if availability.available:
+                if candidate != base:
+                    rep.info(f"[yellow]XNS handle {base!r} is taken; using {candidate!r}.[/yellow]")
+                return candidate
+            if availability.unverified and candidate == base:
+                rep.info(
+                    f"[yellow]XNS handle {base!r} could not be verified on-chain; "
+                    "claiming it in the Oracle directory.[/yellow]"
+                )
+                return candidate
+    except XnsAvailabilityError as exc:
+        rep.info(f"[yellow]XNS availability check failed ({exc}); registering {base!r} without it.[/yellow]")
+        return base
+    rep.fail(
+        output.EXIT_NO,
+        f"no free XNS handle derived from {base!r}; pass --handle with another name",
+        code="HANDLE_UNAVAILABLE",
+    )
+
+
 @app.command("register")
 def register(
     identity_name: str = typer.Option(
         "default", "--identity", help="Local identity to register (see `integrity identity new`)"
     ),
     handle: Optional[str] = typer.Option(
-        None, "--handle", help="Optional unique XNS handle to claim for this agent"
+        None, "--handle",
+        help="XNS handle to claim. Default: derived from --name/--identity, with a numbered "
+             "fallback when the first choice is taken",
     ),
     tenant: Optional[str] = typer.Option(
         None, "--tenant", help="Tenant the agent registers into (e.g. jacob-v-universe-org)"
@@ -745,6 +827,13 @@ def register(
         rep.fail(output.EXIT_NO, str(e), code="NO_IDENTITY")
     agent_did = doc["id"]
     oracle_url = oracle_url or config.get_config_value("ORACLE_URL")
+    handle = _resolve_registration_handle(
+        rep,
+        oracle_url,
+        handle,
+        identity_name=identity_name,
+        display_name=display_name or doc.get("name"),
+    )
 
     try:
         with rep.console.status("[bold blue]Registering with Oracle..."):
@@ -773,7 +862,8 @@ def register(
             **({"onchain": onchain_doc} if onchain else {}),
         })
     else:
-        typer.echo(f"registered {result.agent_id} tier={result.verification_tier} ({result.outcome})")
+        handle_note = f" handle={result.handle}" if result.handle else ""
+        typer.echo(f"registered {result.agent_id} tier={result.verification_tier} ({result.outcome}){handle_note}")
         if onchain_doc is not None:
             actor = onchain_doc["actor"] or "none (existence-only)"
             typer.echo(
