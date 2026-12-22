@@ -39,6 +39,12 @@ pub enum AppError {
     /// (wrong key for the DID, bad signature, or clock skew) so the client can fix it.
     #[error("registration proof rejected: {0}")]
     ProofRejected(String),
+    /// Bare off-chain registration refused by the identity gate
+    /// (`ORACLE_REQUIRE_IDENTITY_DOC`): no valid DID document, handle, or invite
+    /// token accompanied a valid proof-of-possession. 403, not 401 — the proof may
+    /// be fine; the registration is simply not accepted anonymously.
+    #[error("registration forbidden: {0}")]
+    RegistrationForbidden(String),
     /// An XNS claim proof was missing or refused (no proof, wrong key for the DID,
     /// bad signature, or clock skew). Same 401 class as `ProofRejected`.
     #[error("xns claim proof rejected: {0}")]
@@ -111,6 +117,7 @@ impl IntoResponse for AppError {
             AppError::BadRequest(_) => (StatusCode::BAD_REQUEST, self.to_string()),
             AppError::Unauthorized => (StatusCode::UNAUTHORIZED, self.to_string()),
             AppError::ProofRejected(_) => (StatusCode::UNAUTHORIZED, self.to_string()),
+            AppError::RegistrationForbidden(_) => (StatusCode::FORBIDDEN, self.to_string()),
             AppError::ClaimProofRejected(_) => (StatusCode::UNAUTHORIZED, self.to_string()),
             AppError::SubjectNotFound(_) => (StatusCode::NOT_FOUND, self.to_string()),
             AppError::SubjectNonceReplay(_) => (StatusCode::CONFLICT, self.to_string()),

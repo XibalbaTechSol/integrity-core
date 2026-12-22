@@ -24,6 +24,7 @@ from integrity_oracle.error import (
     ChainMismatchError,
 )
 from integrity_oracle.offchain_registration import (
+    INVITE_TOKEN_HEADER,
     OffchainRegisterRequest,
     precheck_offchain_registration,
 )
@@ -172,17 +173,96 @@ async def check_onchain_rate_limit(state: AppState, action: str, agent_id: str) 
         raise RateLimitedError()
 
 
+def _client_ip(request: Request) -> str:
+    """First X-Forwarded-For hop (Render proxy), validated as an IP; else the
+    socket peer, else "unknown" (one shared bucket). Mirrors Rust `client_ip`."""
+    import ipaddress
+
+    forwarded = request.headers.get("x-forwarded-for", "")
+    first = forwarded.split(",")[0].strip() if forwarded else ""
+    if first:
+        try:
+            return str(ipaddress.ip_address(first))
+        except ValueError:
+            pass
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def _log_registration_outcome(client_ip: str, user_agent: str, did: str, outcome: str, status: int) -> None:
+    """One structured line per registration attempt, whatever the outcome.
+    Never logs the invite token, signature, or DID document body."""
+    logger.info(
+        "offchain_registration event=offchain_registration client_ip=%s user_agent=%r did=%s outcome=%s status=%d",
+        client_ip, user_agent[:200], did, outcome, status,
+    )
+
+
+def _registration_error_outcome(exc: AppError) -> tuple[str, int]:
+    return {
+        403: ("rejected_forbidden", 403),
+        429: ("rejected_rate_limited", 429),
+        401: ("rejected_proof", 401),
+        400: ("rejected_bad_request", 400),
+        409: ("rejected_conflict", 409),
+        503: ("rejected_unavailable", 503),
+    }.get(exc.status_code, ("error", exc.status_code))
+
+
 @router.post("/v1/agent/register/offchain", response_model=OffchainRegisterResponse)
 async def register_agent_offchain_endpoint(
     req: OffchainRegisterRequest,
+    request: Request,
     state: AppState = Depends(get_state),
 ) -> OffchainRegisterResponse:
+    client_ip = _client_ip(request)
+    user_agent = request.headers.get("user-agent", "-")
+    try:
+        response = await _register_agent_offchain_inner(req, request, state, client_ip)
+    except AppError as exc:
+        outcome, status = _registration_error_outcome(exc)
+        _log_registration_outcome(client_ip, user_agent, req.did, outcome, status)
+        raise
+    except Exception:
+        _log_registration_outcome(client_ip, user_agent, req.did, "error", 500)
+        raise
+    _log_registration_outcome(
+        client_ip, user_agent, req.did, response.outcome,
+        201 if response.outcome == "created" else 200,
+    )
+    return response
+
+
+async def _register_agent_offchain_inner(
+    req: OffchainRegisterRequest,
+    request: Request,
+    state: AppState,
+    client_ip: str,
+) -> OffchainRegisterResponse:
     now_ts = int(datetime.now(timezone.utc).timestamp())
+    config = state.config
+    # isinstance guards: test doubles (MagicMock configs) must not silently
+    # disable the gate or break the limiter comparisons.
+    require_identity_doc = config.oracle_require_identity_doc
+    if not isinstance(require_identity_doc, bool):
+        require_identity_doc = True
+    invite_digest = config.oracle_registration_invite_token_sha256
+    if not isinstance(invite_digest, str):
+        invite_digest = None
+    per_ip_limit = config.registration_rate_limit_per_ip_per_minute
+    if not isinstance(per_ip_limit, int) or isinstance(per_ip_limit, bool):
+        per_ip_limit = 10
     pubkey = await precheck_offchain_registration(
         limiter=state.rate_limiter,
         limit_per_minute=state.config.registration_rate_limit_per_minute,
         req=req,
         now=now_ts,
+        require_identity_doc=require_identity_doc,
+        invite_token=request.headers.get(INVITE_TOKEN_HEADER),
+        invite_token_sha256=invite_digest,
+        client_ip=client_ip,
+        per_ip_limit_per_minute=per_ip_limit,
     )
 
     if req.handle:

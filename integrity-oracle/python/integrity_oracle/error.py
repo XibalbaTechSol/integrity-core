@@ -100,6 +100,16 @@ class ProofRejectedError(AppError):
         super().__init__(f"registration proof rejected: {reason}")
 
 
+class RegistrationForbiddenError(AppError):
+    """Bare off-chain registration refused by the identity gate; mirrors Rust
+    `AppError::RegistrationForbidden` (403, not 401 — the proof may be fine)."""
+
+    status_code = 403
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(f"registration forbidden: {detail}")
+
+
 class ClaimProofRejectedError(AppError):
     """XNS claim proof missing/refused; same 401 class as ProofRejectedError."""
 

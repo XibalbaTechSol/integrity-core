@@ -4576,3 +4576,20 @@ integrity-core consumer wiring (this branch):
   `/v1/data/integrity/bcc` locally. Enables deploying `integrity-opa` +
   `bcc-middleware` as standalone Render services (the Cloud Run BCC
   deployment is dead: GCP billing disabled on that project).
+
+## 2026-12-22 — Oracle registration hardening (anonymous DID minting closed)
+
+- `POST /v1/agent/register/offchain` (Rust canonical + Python parity) now refuses
+  bare registration with 403 by default (`ORACLE_REQUIRE_IDENTITY_DOC=true`): a
+  registration needs a DID document whose id matches the DID with a
+  verificationMethod, a valid handle, or the invite token
+  (`ORACLE_REGISTRATION_INVITE_TOKEN` via `X-Registration-Invite-Token`,
+  SHA-256-digest stored, constant-time compared, never logged).
+- Per-IP rate limit (`REGISTRATION_RATE_LIMIT_PER_IP_PER_MINUTE`, default 10)
+  alongside the global counter; structured per-attempt logging
+  (`target: registration`, IP/UA/DID/outcome/status).
+- SDK `register_offchain` auto-builds the DID document from the keypair and can
+  send the invite header, so SDK/CLI clients keep working unchanged.
+- Entity updated: integrity-oracle. Interface contract env list + `.env.example`
+  updated. Deploy note: Render oracle autoDeploy is off — merging does not deploy;
+  a manual deploy is required for the gate to take effect in production.

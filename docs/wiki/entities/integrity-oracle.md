@@ -213,6 +213,19 @@ key, so there is no fingerprint check; the client passes no key to trust). The
 `guardian` field recorded at registration is carried through rotations but has no
 recovery endpoint yet — rotation still requires a current SUBJECT-role signature.
 
+**Registration hardening (2026-12-22):** `POST /v1/agent/register/offchain` no longer
+accepts bare (anonymous) registrations by default. `ORACLE_REQUIRE_IDENTITY_DOC`
+(default `true`, Rust + Python parity) refuses with `403` unless the request carries a
+DID document whose `id` matches the DID with a `verificationMethod`, a valid XNS
+handle, or the operator invite token (`ORACLE_REGISTRATION_INVITE_TOKEN`, presented as
+`X-Registration-Invite-Token`, stored only as a SHA-256 digest, constant-time
+compared, never logged). `integrity-sdk`'s `register_offchain` auto-builds the DID
+document from the keypair, so SDK/CLI clients are unaffected. Per-IP rate limiting
+(`REGISTRATION_RATE_LIMIT_PER_IP_PER_MINUTE`, default 10) complements the global
+counter, and every attempt is logged structured (`target: registration` — client IP,
+user-agent, DID, outcome, status). This closes the anonymous-DID minting path that
+produced handle-less, document-less agent rows.
+
 ### On-chain XNS alias resolution (secondary): `GET /v1/xns/resolve?handle=<h>`, `GET /v1/agent/{id}/handle`
 
 Live reads of the `XibalbaNameService` singleton — now an optional, explicitly secondary

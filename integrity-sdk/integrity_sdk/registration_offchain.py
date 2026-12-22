@@ -3,6 +3,12 @@
 Proves control of an Ed25519 key by signing an RFC 8785 canonical JSON message;
 no chain state is touched and no funder key is needed. The signed message is
 byte-identical to the Oracle's `offchain_registration::signing_message`.
+
+The Oracle refuses bare (anonymous) registration by default
+(`ORACLE_REQUIRE_IDENTITY_DOC`): a registration must carry a DID document whose
+id matches the DID with a verificationMethod, a handle, or an invite token.
+`register_offchain` therefore auto-builds the DID document from the keypair
+when the caller does not supply one.
 """
 from __future__ import annotations
 
@@ -12,11 +18,12 @@ from dataclasses import dataclass
 import requests
 
 from integrity_sdk.core.jcs import canonical_bytes
-from integrity_sdk.did import Keypair, fingerprint_for_pubkey
+from integrity_sdk.did import Keypair, build_did_document, fingerprint_for_pubkey
 
 DOMAIN = "integrity.agent.register.offchain.v1"
 MODULAR_DOMAIN = "integrity.agent.register.offchain.v2"
 _DID_PREFIX = "did:integrity:"
+INVITE_TOKEN_HEADER = "X-Registration-Invite-Token"
 
 
 @dataclass(frozen=True)
@@ -68,6 +75,7 @@ def register_offchain(
     *,
     handle: str | None = None,
     did_document: dict | None = None,
+    invite_token: str | None = None,
     tenant_id: str | None = None,
     timeout: float = 30.0,  # covers a Render free-tier cold start
     now: int | None = None,
@@ -96,16 +104,26 @@ def register_offchain(
             "timestamp": timestamp,
             "signature": keypair.sign(modular_signing_message(did, multibase, timestamp)).hex(),
         }
-    if did_document is not None:
-        body["did_document"] = did_document
+    # Auto-build the identity document: the Oracle's identity gate refuses bare
+    # registration, and the document is fully determined by the keypair.
+    body["did_document"] = (
+        did_document if did_document is not None
+        else build_did_document(pubkey, suite=suite_id)
+    )
     if handle is not None:
         body["handle"] = handle
     if tenant_id is not None:
         body["tenant_id"] = tenant_id
 
+    # Only pass headers when there is an invite token, so existing callers and
+    # test doubles with the old post(url, json, timeout) shape keep working.
+    extra = {"headers": {INVITE_TOKEN_HEADER: invite_token}} if invite_token else {}
     try:
         resp = requests.post(
-            f"{oracle_url.rstrip('/')}/v1/agent/register/offchain", json=body, timeout=timeout
+            f"{oracle_url.rstrip('/')}/v1/agent/register/offchain",
+            json=body,
+            timeout=timeout,
+            **extra,
         )
     except requests.RequestException as exc:
         raise OffchainRegistrationError(None, str(exc)) from exc

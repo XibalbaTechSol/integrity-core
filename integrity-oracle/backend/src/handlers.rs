@@ -152,24 +152,102 @@ pub struct OffchainRegisterResponse {
     pub handle: Option<String>,
 }
 
+/// Header carrying the operator-issued registration invite token. The token is
+/// compared (as a SHA-256 digest) in constant time and never logged.
+pub const INVITE_TOKEN_HEADER: &str = "x-registration-invite-token";
+
+/// The identity gate for off-chain registration. Anonymous keypairs used to mint
+/// agent rows with nothing but a proof of possession; with
+/// `ORACLE_REQUIRE_IDENTITY_DOC` (default true) a registration must carry at least
+/// one identity anchor: a DID document whose `id` matches the DID and that has a
+/// `verificationMethod`, a valid XNS handle, or the invite token. `false` restores
+/// the legacy bare path for local development only.
+#[derive(Debug, Clone, Copy)]
+pub struct RegistrationGate<'a> {
+    pub require_identity_doc: bool,
+    pub invite_token_sha256: Option<&'a str>,
+    pub global_limit_per_minute: u32,
+    pub per_ip_limit_per_minute: u32,
+}
+
+/// A DID document counts as an identity anchor only when it names this DID and
+/// carries at least one verification method entry (object with `id` and `type`,
+/// the shape `integrity_sdk.did.build_did_document` emits).
+fn valid_identity_document(doc: Option<&serde_json::Value>, did: &str) -> bool {
+    let Some(doc) = doc.and_then(|d| d.as_object()) else { return false };
+    if doc.get("id").and_then(|v| v.as_str()) != Some(did) {
+        return false;
+    }
+    doc.get("verificationMethod")
+        .and_then(|v| v.as_array())
+        .is_some_and(|methods| {
+            methods.iter().any(|m| {
+                m.as_object().is_some_and(|m| {
+                    m.get("id").and_then(|v| v.as_str()).is_some_and(|id| !id.is_empty())
+                        && m.get("type").and_then(|v| v.as_str()).is_some_and(|t| !t.is_empty())
+                })
+            })
+        })
+}
+
+/// Constant-time invite check over SHA-256 digests, so neither the configured
+/// token nor its length leaks through timing. No configured token => never matches.
+fn invite_token_matches(presented: Option<&str>, expected_sha256: Option<&str>) -> bool {
+    let (Some(presented), Some(expected)) = (presented, expected_sha256) else {
+        return false;
+    };
+    if presented.is_empty() {
+        return false;
+    }
+    let digest = hex::encode(Sha256::digest(presented.as_bytes()));
+    crate::transport_security::constant_time_eq(&digest, expected)
+}
+
+fn identity_gate_satisfied(
+    req: &OffchainRegisterRequest,
+    invite_token: Option<&str>,
+    gate: &RegistrationGate,
+) -> bool {
+    !gate.require_identity_doc
+        || valid_identity_document(req.did_document.as_ref(), &req.did)
+        || req.handle.is_some()
+        || invite_token_matches(invite_token, gate.invite_token_sha256)
+}
+
 /// Every check that runs before the database, in the order that keeps a flood cheap:
-/// the global rate counter, then handle syntax, then the proof. Returns the raw pubkey
-/// bytes to store. `now` is unix seconds; it fixes both the rate window and the
-/// freshness check so a caller (or test) sees one consistent instant.
+/// the per-IP and global rate counters, then handle syntax, then the identity gate,
+/// then the proof. Returns the raw pubkey bytes to store. `now` is unix seconds; it
+/// fixes both the rate window and the freshness check so a caller (or test) sees one
+/// consistent instant.
 async fn precheck_offchain_registration(
     limiter: &crate::ratelimit::RateLimiter,
-    limit_per_minute: u32,
+    gate: &RegistrationGate<'_>,
     req: &OffchainRegisterRequest,
+    invite_token: Option<&str>,
+    client_ip: &str,
     now: i64,
 ) -> Result<Vec<u8>, AppError> {
     use crate::offchain_registration::{verify_modular_proof, verify_proof, ProofError};
 
-    let count = limiter.hit("ratelimit:register:offchain", now / 60).await;
-    if count > limit_per_minute as i64 {
+    let window = now / 60;
+    let ip_count = limiter
+        .hit(&format!("ratelimit:register:offchain:ip:{client_ip}"), window)
+        .await;
+    if ip_count > gate.per_ip_limit_per_minute as i64 {
+        return Err(AppError::RateLimited);
+    }
+    let count = limiter.hit("ratelimit:register:offchain", window).await;
+    if count > gate.global_limit_per_minute as i64 {
         return Err(AppError::RateLimited);
     }
     if let Some(handle) = &req.handle {
         validate_xns_handle(handle)?;
+    }
+    if !identity_gate_satisfied(req, invite_token, gate) {
+        return Err(AppError::RegistrationForbidden(
+            "bare off-chain registration is not accepted: supply a DID document whose id              matches the DID with a verificationMethod, a valid handle, or a registration              invite token"
+                .to_string(),
+        ));
     }
     let verified = if let Some(mb) = req.pubkey_multibase.as_deref() {
         verify_modular_proof(&req.did, mb, req.timestamp, &req.signature, now)
@@ -188,6 +266,78 @@ async fn precheck_offchain_registration(
     )
 }
 
+/// Client IP for rate limiting and logging: the first `X-Forwarded-For` hop (the
+/// Render proxy sets it; same trust assumption as `legacy_access`), validated as an
+/// IP so a hostile header cannot inject arbitrary rate-limit keys or log content.
+/// Falls back to the socket peer, then `"unknown"` (one shared bucket).
+fn client_ip(headers: &axum::http::HeaderMap, peer: Option<std::net::SocketAddr>) -> String {
+    if let Some(first) = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(str::trim)
+    {
+        if let Ok(ip) = first.parse::<std::net::IpAddr>() {
+            return ip.to_string();
+        }
+    }
+    peer.map(|addr| addr.ip().to_string()).unwrap_or_else(|| "unknown".to_string())
+}
+
+fn capped_user_agent(headers: &axum::http::HeaderMap) -> String {
+    headers
+        .get(axum::http::header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.chars().take(200).collect())
+        .unwrap_or_else(|| "-".to_string())
+}
+
+/// One structured line per off-chain registration attempt that reaches the handler,
+/// whatever the outcome — the evidence trail for anonymous-registration abuse.
+/// Never logs the invite token, signature, or DID document body.
+fn log_registration_outcome(client_ip: &str, user_agent: &str, did: &str, outcome: &str, status: u16) {
+    tracing::info!(
+        target: "registration",
+        event = "offchain_registration",
+        client_ip = %client_ip,
+        user_agent = %user_agent,
+        did = %did,
+        outcome = %outcome,
+        status = status,
+        "offchain registration attempt"
+    );
+}
+
+fn registration_error_outcome(error: &AppError) -> (&'static str, u16) {
+    match error {
+        AppError::RegistrationForbidden(_) => ("rejected_forbidden", 403),
+        AppError::RateLimited => ("rejected_rate_limited", 429),
+        AppError::ProofRejected(_) => ("rejected_proof", 401),
+        AppError::BadRequest(_) => ("rejected_bad_request", 400),
+        AppError::IdentityConflict(_) | AppError::HandleTaken(_) => ("rejected_conflict", 409),
+        AppError::ServiceUnavailable(_) => ("rejected_unavailable", 503),
+        _ => ("error", 500),
+    }
+}
+
+/// Client IP resolved by `resolve_client_ip` middleware (socket peer is only
+/// available as a request extension when served with connect info).
+#[derive(Debug, Clone)]
+pub struct ClientIp(pub String);
+
+pub async fn resolve_client_ip(
+    mut req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let peer = req
+        .extensions()
+        .get::<axum::extract::ConnectInfo<std::net::SocketAddr>>()
+        .map(|axum::extract::ConnectInfo(addr)| *addr);
+    let ip = client_ip(req.headers(), peer);
+    req.extensions_mut().insert(ClientIp(ip));
+    next.run(req).await
+}
+
 /// Off-chain (gasless) registration: the caller proves possession of the Ed25519 key its
 /// DID commits to. No chain access, no funder key; the row lands at tier 1.
 #[utoipa::path(
@@ -199,29 +349,70 @@ async fn precheck_offchain_registration(
         (status = 200, description = "Already registered, or a proven key was attached to an existing row", body = OffchainRegisterResponse),
         (status = 400, description = "Malformed DID, key, signature or handle"),
         (status = 401, description = "DID does not match key, bad signature, or timestamp outside the window"),
+        (status = 403, description = "Bare registration refused: no valid DID document, handle, or invite token (ORACLE_REQUIRE_IDENTITY_DOC)"),
         (status = 409, description = "DID bound to another key or handle, or handle taken"),
         (status = 503, description = "A handle was requested and on-chain XNS could not be checked"),
-        (status = 429, description = "Global registration rate limit exceeded"),
+        (status = 429, description = "Per-IP or global registration rate limit exceeded"),
     ),
     tag = "agents",
 )]
 pub async fn register_agent_offchain(
     State(state): State<AppState>,
+    client: Option<axum::Extension<ClientIp>>,
+    headers: axum::http::HeaderMap,
     Json(req): Json<OffchainRegisterRequest>,
+) -> Result<(axum::http::StatusCode, Json<OffchainRegisterResponse>), AppError> {
+    let ip = client
+        .map(|axum::Extension(ClientIp(ip))| ip)
+        .unwrap_or_else(|| client_ip(&headers, None));
+    let user_agent = capped_user_agent(&headers);
+    let invite_token = headers.get(INVITE_TOKEN_HEADER).and_then(|v| v.to_str().ok());
+
+    let result = register_agent_offchain_inner(&state, &req, invite_token, &ip).await;
+    match &result {
+        Ok((status, Json(body))) => {
+            let outcome = match body.outcome {
+                db::RegistrationOutcome::Created => "created",
+                db::RegistrationOutcome::AlreadyRegistered => "already_registered",
+                db::RegistrationOutcome::KeyAttached => "key_attached",
+            };
+            log_registration_outcome(&ip, &user_agent, &req.did, outcome, status.as_u16());
+        }
+        Err(error) => {
+            let (outcome, status) = registration_error_outcome(error);
+            log_registration_outcome(&ip, &user_agent, &req.did, outcome, status);
+        }
+    }
+    result
+}
+
+async fn register_agent_offchain_inner(
+    state: &AppState,
+    req: &OffchainRegisterRequest,
+    invite_token: Option<&str>,
+    client_ip: &str,
 ) -> Result<(axum::http::StatusCode, Json<OffchainRegisterResponse>), AppError> {
     use axum::http::StatusCode;
 
+    let gate = RegistrationGate {
+        require_identity_doc: state.config.oracle_require_identity_doc,
+        invite_token_sha256: state.config.oracle_registration_invite_token_sha256.as_deref(),
+        global_limit_per_minute: state.config.registration_rate_limit_per_minute,
+        per_ip_limit_per_minute: state.config.registration_rate_limit_per_ip_per_minute,
+    };
     let pubkey = precheck_offchain_registration(
         &state.rate_limiter,
-        state.config.registration_rate_limit_per_minute,
-        &req,
+        &gate,
+        req,
+        invite_token,
+        client_ip,
         Utc::now().timestamp(),
     )
     .await?;
 
     if let Some(handle) = &req.handle {
         // The only chain access on the gasless path, and only when a handle is requested.
-        ensure_onchain_handle_claimable(&state, handle, &req.did, None).await?;
+        ensure_onchain_handle_claimable(state, handle, &req.did, None).await?;
     }
 
     let (row, outcome) = db::register_agent_offchain(
@@ -255,7 +446,7 @@ pub async fn register_agent_offchain(
             agent_id: row.id,
             verification_tier: row.verification_tier,
             outcome,
-            handle: req.handle,
+            handle: req.handle.clone(),
         }),
     ))
 }
@@ -5583,18 +5774,35 @@ mod offchain_registration_handler_tests {
         let did = format!("{DID_PREFIX}{}", hex::encode(Sha256::digest(sk.verifying_key().to_bytes())));
         let sig = hex::encode(sk.sign(&signing_message(&did, &pk, timestamp)).to_bytes());
         OffchainRegisterRequest {
-            did,
+            did: did.clone(),
             ed25519_pubkey_hex: pk,
             pubkey_multibase: None,
             timestamp,
             signature: sig,
-            did_document: None,
+            did_document: Some(serde_json::json!({
+                "id": did,
+                "controller": did,
+                "verificationMethod": [{
+                    "id": format!("{did}#key-1"),
+                    "type": "Ed25519VerificationKey2020",
+                    "publicKeyMultibase": "z6MkTest",
+                }],
+            })),
             handle: None,
         }
     }
 
+    fn gate<'a>(limit: u32) -> RegistrationGate<'a> {
+        RegistrationGate {
+            require_identity_doc: true,
+            invite_token_sha256: None,
+            global_limit_per_minute: limit,
+            per_ip_limit_per_minute: limit,
+        }
+    }
+
     async fn run(req: &OffchainRegisterRequest, limit: u32) -> Result<Vec<u8>, AppError> {
-        precheck_offchain_registration(&RateLimiter::local_only(), limit, req, NOW).await
+        precheck_offchain_registration(&RateLimiter::local_only(), &gate(limit), req, None, "203.0.113.7", NOW).await
     }
 
     fn status(e: AppError) -> u16 {
@@ -5625,6 +5833,11 @@ mod offchain_registration_handler_tests {
     async fn offchain_register_rejects_malformed_did_with_400() {
         let mut req = request(NOW);
         req.did = "did:web:example.com".to_string();
+        // Keep the identity anchor matching so the request reaches proof checks.
+        req.did_document = Some(serde_json::json!({
+            "id": req.did,
+            "verificationMethod": [{"id": "did:web:example.com#key-1", "type": "Ed25519VerificationKey2020"}],
+        }));
         assert_eq!(status(run(&req, 30).await.unwrap_err()), 400);
     }
 
@@ -5640,10 +5853,96 @@ mod offchain_registration_handler_tests {
         let limiter = RateLimiter::local_only();
         let mut req = request(NOW);
         req.signature = "00".repeat(64); // would be 401 if verified
-        let first = precheck_offchain_registration(&limiter, 1, &req, NOW).await.unwrap_err();
+        let first = precheck_offchain_registration(&limiter, &gate(1), &req, None, "203.0.113.7", NOW).await.unwrap_err();
         assert_eq!(status(first), 401);
-        let second = precheck_offchain_registration(&limiter, 1, &req, NOW).await.unwrap_err();
+        let second = precheck_offchain_registration(&limiter, &gate(1), &req, None, "203.0.113.7", NOW).await.unwrap_err();
         assert_eq!(status(second), 429, "the flood is rejected before any signature work");
+    }
+
+    #[tokio::test]
+    async fn bare_registration_is_forbidden_by_default() {
+        let mut req = request(NOW);
+        req.did_document = None;
+        let err = run(&req, 30).await.unwrap_err();
+        assert!(matches!(&err, AppError::RegistrationForbidden(_)), "{err:?}");
+        assert_eq!(status(err), 403);
+    }
+
+    #[tokio::test]
+    async fn did_document_with_wrong_id_or_no_verification_method_is_forbidden() {
+        let mut wrong_id = request(NOW);
+        wrong_id.did_document = Some(serde_json::json!({
+            "id": "did:integrity:0000000000000000000000000000000000000000000000000000000000000000",
+            "verificationMethod": [{"id": "x#key-1", "type": "Ed25519VerificationKey2020"}],
+        }));
+        assert_eq!(status(run(&wrong_id, 30).await.unwrap_err()), 403);
+
+        let mut no_method = request(NOW);
+        let did = no_method.did.clone();
+        no_method.did_document = Some(serde_json::json!({"id": did, "verificationMethod": []}));
+        assert_eq!(status(run(&no_method, 30).await.unwrap_err()), 403);
+    }
+
+    #[tokio::test]
+    async fn valid_handle_satisfies_the_gate_without_a_document() {
+        let mut req = request(NOW);
+        req.did_document = None;
+        req.handle = Some("atlas".to_string());
+        assert!(run(&req, 30).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn invite_token_satisfies_the_gate_and_wrong_token_does_not() {
+        let mut req = request(NOW);
+        req.did_document = None;
+        let digest = crate::config::invite_token_digest(Some("invite-123".to_string()));
+        let g = RegistrationGate { invite_token_sha256: digest.as_deref(), ..gate(30) };
+        let ok = precheck_offchain_registration(
+            &RateLimiter::local_only(), &g, &req, Some("invite-123"), "203.0.113.7", NOW,
+        ).await;
+        assert!(ok.is_ok());
+        let wrong = precheck_offchain_registration(
+            &RateLimiter::local_only(), &g, &req, Some("invite-124"), "203.0.113.7", NOW,
+        ).await.unwrap_err();
+        assert_eq!(status(wrong), 403);
+        // No invite configured: presenting one never satisfies the gate.
+        let unconfigured = precheck_offchain_registration(
+            &RateLimiter::local_only(), &gate(30), &req, Some("invite-123"), "203.0.113.7", NOW,
+        ).await.unwrap_err();
+        assert_eq!(status(unconfigured), 403);
+    }
+
+    #[tokio::test]
+    async fn require_identity_doc_false_restores_bare_registration() {
+        let mut req = request(NOW);
+        req.did_document = None;
+        let g = RegistrationGate { require_identity_doc: false, ..gate(30) };
+        assert!(precheck_offchain_registration(
+            &RateLimiter::local_only(), &g, &req, None, "203.0.113.7", NOW,
+        ).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn per_ip_rate_limit_is_independent_of_other_ips() {
+        let limiter = RateLimiter::local_only();
+        let req = request(NOW);
+        let g = RegistrationGate { global_limit_per_minute: 100, per_ip_limit_per_minute: 1, ..gate(100) };
+        assert!(precheck_offchain_registration(&limiter, &g, &req, None, "203.0.113.7", NOW).await.is_ok());
+        let flooded = precheck_offchain_registration(&limiter, &g, &req, None, "203.0.113.7", NOW).await.unwrap_err();
+        assert_eq!(status(flooded), 429);
+        assert!(precheck_offchain_registration(&limiter, &g, &req, None, "203.0.113.8", NOW).await.is_ok(),
+            "a different IP keeps its own budget");
+    }
+
+    #[test]
+    fn client_ip_prefers_validated_forwarded_hop_and_falls_back() {
+        let mut headers = axum::http::HeaderMap::new();
+        headers.insert("x-forwarded-for", "203.0.113.7, 10.0.0.1".parse().unwrap());
+        assert_eq!(client_ip(&headers, None), "203.0.113.7");
+        headers.insert("x-forwarded-for", "not-an-ip; injected".parse().unwrap());
+        let peer: std::net::SocketAddr = "198.51.100.9:443".parse().unwrap();
+        assert_eq!(client_ip(&headers, Some(peer)), "198.51.100.9");
+        assert_eq!(client_ip(&axum::http::HeaderMap::new(), None), "unknown");
     }
 }
 

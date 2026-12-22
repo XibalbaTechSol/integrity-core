@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 from dataclasses import dataclass, field
 from enum import Enum
@@ -176,6 +177,27 @@ def parse_attester_key(raw: str | None) -> LocalAccount | None:
         ) from exc
 
 
+def parse_bool_env(name: str, raw: str | None, default: bool) -> bool:
+    """Boolean env var (mirrors Rust `parse_bool_env`): unset/blank => default;
+    true/false/1/0/yes/no accepted; anything else is a startup error."""
+    if raw is None or not raw.strip():
+        return default
+    value = raw.strip().lower()
+    if value in ("true", "1", "yes"):
+        return True
+    if value in ("false", "0", "no"):
+        return False
+    raise ValueError(f"{name} must be true or false")
+
+
+def invite_token_digest(raw: str | None) -> str | None:
+    """SHA-256 hex digest of the registration invite token; the secret itself is
+    never stored. Unset/blank => None (invite path disabled)."""
+    if raw is None or not raw.strip():
+        return None
+    return hashlib.sha256(raw.strip().encode("utf-8")).hexdigest()
+
+
 @dataclass
 class Config:
     # repr=False on every credential-bearing field: a logged Config must never
@@ -194,6 +216,13 @@ class Config:
     telemetry_rate_limit_per_minute: int
     registration_rate_limit_per_minute: int
     phi_backstop_mode: PhiBackstopMode
+    # REGISTRATION_RATE_LIMIT_PER_IP_PER_MINUTE, default 10 (per client IP).
+    registration_rate_limit_per_ip_per_minute: int = 10
+    # ORACLE_REQUIRE_IDENTITY_DOC, default True: bare off-chain registration
+    # (no valid DID document, handle, or invite token) is refused with 403.
+    oracle_require_identity_doc: bool = True
+    # SHA-256 digest of ORACLE_REGISTRATION_INVITE_TOKEN; never the token itself.
+    oracle_registration_invite_token_sha256: str | None = field(default=None, repr=False)
     kyc_provider_keys: dict[str, bytes] = field(default_factory=dict)
     oracle_api_key: str | None = field(default=None, repr=False)
     cors_allowed_origins: list[str] = field(default_factory=lambda: ["*"])
@@ -272,6 +301,21 @@ class Config:
         except ValueError as exc:
             raise ValueError("REGISTRATION_RATE_LIMIT_PER_MINUTE must be a valid integer") from exc
 
+        try:
+            reg_ip_rl = int(os.environ.get("REGISTRATION_RATE_LIMIT_PER_IP_PER_MINUTE", "10"))
+        except ValueError as exc:
+            raise ValueError(
+                "REGISTRATION_RATE_LIMIT_PER_IP_PER_MINUTE must be a valid integer"
+            ) from exc
+        require_identity_doc = parse_bool_env(
+            "ORACLE_REQUIRE_IDENTITY_DOC",
+            os.environ.get("ORACLE_REQUIRE_IDENTITY_DOC"),
+            True,
+        )
+        invite_digest = invite_token_digest(
+            os.environ.get("ORACLE_REGISTRATION_INVITE_TOKEN")
+        )
+
         kyc_provider_keys = parse_kyc_provider_keys(os.environ.get("KYC_PROVIDER_KEYS", ""))
         shield_witness_dids = {
             s.strip() for s in os.environ.get("SHIELD_WITNESS_DIDS", "").split(",") if s.strip()
@@ -299,6 +343,9 @@ class Config:
             anchor_stale_penalty_bps=anchor_stale_penalty_bps,
             telemetry_rate_limit_per_minute=telemetry_rl,
             registration_rate_limit_per_minute=reg_rl,
+            registration_rate_limit_per_ip_per_minute=reg_ip_rl,
+            oracle_require_identity_doc=require_identity_doc,
+            oracle_registration_invite_token_sha256=invite_digest,
             phi_backstop_mode=phi_backstop_mode,
             kyc_provider_keys=kyc_provider_keys,
             oracle_api_key=parse_optional_api_key(os.environ.get("ORACLE_API_KEY")),
@@ -326,6 +373,9 @@ class Config:
             anchor_stale_penalty_bps=0,
             telemetry_rate_limit_per_minute=60,
             registration_rate_limit_per_minute=30,
+            registration_rate_limit_per_ip_per_minute=10,
+            oracle_require_identity_doc=True,
+            oracle_registration_invite_token_sha256=None,
             phi_backstop_mode=PhiBackstopMode.REJECT,
             kyc_provider_keys={},
             oracle_api_key=None,

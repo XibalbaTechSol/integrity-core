@@ -6,6 +6,7 @@ Matches offchain_registration.rs.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import time
 
 from integrity_oracle.crypto import canonical_json_bytes
@@ -26,6 +27,9 @@ XNS_CLAIM_DOMAIN = "integrity.xns.claim.v1"
 DID_PREFIX = "did:integrity:"
 MAX_SKEW_SECS = 300
 OFFCHAIN_TIER = 1
+# Header carrying the operator-issued registration invite token. Compared as a
+# SHA-256 digest in constant time; never logged. Mirrors Rust handlers.rs.
+INVITE_TOKEN_HEADER = "x-registration-invite-token"
 
 
 class ProofError(Exception):
@@ -74,24 +78,80 @@ class OffchainRegisterRequest(BaseModel):
     tenant_id: str | None = None
 
 
+def valid_identity_document(doc: dict | None, did: str) -> bool:
+    """A DID document is an identity anchor only when its `id` matches the DID and
+    it carries a verificationMethod entry (object with id and type)."""
+    if not isinstance(doc, dict) or doc.get("id") != did:
+        return False
+    methods = doc.get("verificationMethod")
+    if not isinstance(methods, list):
+        return False
+    return any(
+        isinstance(m, dict)
+        and isinstance(m.get("id"), str)
+        and bool(m["id"])
+        and isinstance(m.get("type"), str)
+        and bool(m["type"])
+        for m in methods
+    )
+
+
+def invite_token_matches(presented: str | None, expected_sha256: str | None) -> bool:
+    """Constant-time invite check over SHA-256 digests. No configured token =>
+    never matches."""
+    if not presented or not expected_sha256:
+        return False
+    digest = hashlib.sha256(presented.encode("utf-8")).hexdigest()
+    return hmac.compare_digest(digest, expected_sha256)
+
+
+def identity_gate_satisfied(
+    req: OffchainRegisterRequest,
+    invite_token: str | None,
+    *,
+    require_identity_doc: bool,
+    invite_token_sha256: str | None,
+) -> bool:
+    return (
+        not require_identity_doc
+        or valid_identity_document(req.did_document, req.did)
+        or bool(req.handle)
+        or invite_token_matches(invite_token, invite_token_sha256)
+    )
+
+
 async def precheck_offchain_registration(
     limiter: any,
     limit_per_minute: int,
     req: OffchainRegisterRequest,
     now: int,
+    *,
+    require_identity_doc: bool = True,
+    invite_token: str | None = None,
+    invite_token_sha256: str | None = None,
+    client_ip: str = "unknown",
+    per_ip_limit_per_minute: int = 10,
 ) -> bytes:
-    """Run rate limiting, handle validation, and signature verification."""
+    """Per-IP + global rate limits, handle syntax, identity gate, then proof.
+
+    Mirrors Rust `precheck_offchain_registration`: a bare registration (no valid
+    DID document, handle, or invite token) is 403 when the gate is on.
+    """
     from integrity_oracle.error import (
         BadRequestError,
         ProofRejectedError,
         RateLimitedError,
+        RegistrationForbiddenError,
     )
 
     if limiter is not None:
         bucket = now // 60
+        ip_count = await limiter.hit(f"ratelimit:register:offchain:ip:{client_ip}", bucket)
+        if ip_count > per_ip_limit_per_minute:
+            raise RateLimitedError()
         count = await limiter.hit("ratelimit:register:offchain", bucket)
         if count > limit_per_minute:
-            raise RateLimitedError("Registration rate limit exceeded")
+            raise RateLimitedError()
 
     if req.handle:
         from integrity_oracle.handlers.xns import validate_xns_handle
@@ -99,6 +159,18 @@ async def precheck_offchain_registration(
             validate_xns_handle(req.handle)
         except Exception as exc:
             raise BadRequestError(str(exc))
+
+    if not identity_gate_satisfied(
+        req,
+        invite_token,
+        require_identity_doc=require_identity_doc,
+        invite_token_sha256=invite_token_sha256,
+    ):
+        raise RegistrationForbiddenError(
+            "bare off-chain registration is not accepted: supply a DID document "
+            "whose id matches the DID with a verificationMethod, a valid handle, "
+            "or a registration invite token"
+        )
 
     try:
         if req.pubkey_multibase:

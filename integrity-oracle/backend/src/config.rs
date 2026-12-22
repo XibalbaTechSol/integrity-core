@@ -76,6 +76,20 @@ pub struct Config {
     /// DID: a flood of fresh keypairs must not be able to mint unlimited agent rows).
     /// `REGISTRATION_RATE_LIMIT_PER_MINUTE`, default 30.
     pub registration_rate_limit_per_minute: u32,
+    /// Off-chain registrations per minute from one client IP
+    /// (`REGISTRATION_RATE_LIMIT_PER_IP_PER_MINUTE`, default 10). Complements the
+    /// global counter above: one source cannot consume the whole global budget.
+    pub registration_rate_limit_per_ip_per_minute: u32,
+    /// `ORACLE_REQUIRE_IDENTITY_DOC`, default `true`. When true, a bare off-chain
+    /// registration (no valid DID document, no handle, no invite token) is refused
+    /// with 403, so anonymous keypairs cannot mint agent rows. Set `false` only for
+    /// local development.
+    pub oracle_require_identity_doc: bool,
+    /// SHA-256 hex digest of `ORACLE_REGISTRATION_INVITE_TOKEN` (the token itself is
+    /// never stored or logged). `None` disables the invite path. A caller presenting
+    /// the token in `X-Registration-Invite-Token` may register without a DID
+    /// document or handle; comparison is constant-time over the digests.
+    pub oracle_registration_invite_token_sha256: Option<String>,
     pub phi_backstop_mode: PhiBackstopMode,
 
     /// provider id -> trusted Ed25519 receipt-verification key. A KYC receipt is
@@ -175,6 +189,19 @@ impl Config {
         let registration_rate_limit_per_minute: u32 = env_or("REGISTRATION_RATE_LIMIT_PER_MINUTE", "30")
             .parse()
             .map_err(|_| "REGISTRATION_RATE_LIMIT_PER_MINUTE must be a valid integer".to_string())?;
+        let registration_rate_limit_per_ip_per_minute: u32 =
+            env_or("REGISTRATION_RATE_LIMIT_PER_IP_PER_MINUTE", "10")
+                .parse()
+                .map_err(|_| {
+                    "REGISTRATION_RATE_LIMIT_PER_IP_PER_MINUTE must be a valid integer".to_string()
+                })?;
+        let oracle_require_identity_doc = parse_bool_env(
+            "ORACLE_REQUIRE_IDENTITY_DOC",
+            std::env::var("ORACLE_REQUIRE_IDENTITY_DOC").ok(),
+            true,
+        )?;
+        let oracle_registration_invite_token_sha256 =
+            invite_token_digest(std::env::var("ORACLE_REGISTRATION_INVITE_TOKEN").ok());
         let kyc_provider_keys = parse_kyc_provider_keys(&env_or("KYC_PROVIDER_KEYS", ""))?;
         let shield_witness_dids = env_or("SHIELD_WITNESS_DIDS", "")
             .split(',')
@@ -197,6 +224,9 @@ impl Config {
             anchor_stale_penalty_bps,
             telemetry_rate_limit_per_minute,
             registration_rate_limit_per_minute,
+            registration_rate_limit_per_ip_per_minute,
+            oracle_require_identity_doc,
+            oracle_registration_invite_token_sha256,
             phi_backstop_mode,
             kyc_provider_keys,
             oracle_api_key: parse_optional_api_key(std::env::var("ORACLE_API_KEY").ok()),
@@ -228,6 +258,11 @@ impl Config {
             anchor_stale_penalty_bps: 0,
             telemetry_rate_limit_per_minute: 60,
             registration_rate_limit_per_minute: 30,
+            registration_rate_limit_per_ip_per_minute: 10,
+            // Tests get the strict default, like production; a test that needs the
+            // legacy bare-registration path opts out explicitly.
+            oracle_require_identity_doc: true,
+            oracle_registration_invite_token_sha256: None,
             // Tests get the strict default; a test that needs Flag/Off sets it explicitly, so a
             // relaxed backstop can never be inherited silently.
             phi_backstop_mode: PhiBackstopMode::Reject,
@@ -285,6 +320,30 @@ fn parse_kyc_provider_keys(raw: &str) -> Result<HashMap<String, [u8; 32]>, Strin
         }
     }
     Ok(keys)
+}
+
+/// Boolean env var: unset/blank => `default`; `true/false/1/0/yes/no`
+/// (case-insensitive) accepted; anything else is a startup error naming the
+/// variable (never echoing a value that might be a secret pasted by mistake).
+pub fn parse_bool_env(name: &str, raw: Option<String>, default: bool) -> Result<bool, String> {
+    match raw.as_deref().map(str::trim) {
+        None | Some("") => Ok(default),
+        Some(v) => match v.to_ascii_lowercase().as_str() {
+            "true" | "1" | "yes" => Ok(true),
+            "false" | "0" | "no" => Ok(false),
+            _ => Err(format!("{name} must be true or false")),
+        },
+    }
+}
+
+/// Digest of the registration invite token, so the secret itself is never held in
+/// `Config` (whose derived `Debug` could otherwise print it). Unset/blank => `None`
+/// (invite path disabled).
+pub fn invite_token_digest(raw: Option<String>) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    raw.map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+        .map(|t| hex::encode(Sha256::digest(t.as_bytes())))
 }
 
 fn require_env(key: &str) -> Result<String, String> {
@@ -410,6 +469,25 @@ mod tests {
         // Tier 0's ceiling is 300: a green threshold of 400 could never be reached. Refused even
         // though the selected mode is `relative`, so a later switch to `per_tier` cannot expose it.
         assert!(bad(Some("relative"), Some("225,400,400, 450,540,552, 637.5,765,782, 750,900,920"), None).is_err());
+    }
+
+    #[test]
+    fn require_identity_doc_defaults_true_and_parses_explicit_values() {
+        assert!(parse_bool_env("ORACLE_REQUIRE_IDENTITY_DOC", None, true).unwrap());
+        assert!(parse_bool_env("ORACLE_REQUIRE_IDENTITY_DOC", Some("  ".into()), true).unwrap());
+        assert!(!parse_bool_env("ORACLE_REQUIRE_IDENTITY_DOC", Some("false".into()), true).unwrap());
+        assert!(!parse_bool_env("ORACLE_REQUIRE_IDENTITY_DOC", Some("0".into()), true).unwrap());
+        assert!(parse_bool_env("ORACLE_REQUIRE_IDENTITY_DOC", Some("TRUE".into()), false).unwrap());
+        assert!(parse_bool_env("ORACLE_REQUIRE_IDENTITY_DOC", Some("maybe".into()), true).is_err());
+    }
+
+    #[test]
+    fn invite_token_is_stored_only_as_a_digest() {
+        assert_eq!(invite_token_digest(None), None);
+        assert_eq!(invite_token_digest(Some("  ".into())), None);
+        let digest = invite_token_digest(Some("s3cret-invite".into())).unwrap();
+        assert_eq!(digest.len(), 64);
+        assert!(!digest.contains("s3cret"));
     }
 
     #[test]

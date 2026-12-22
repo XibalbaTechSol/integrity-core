@@ -124,6 +124,25 @@ is what limits who can ask it. Its path rule and wire format are in §15.5.
   (`integrity-oracle/backend/src/otlp.rs`), defaults to `0.0.0.0:4317` — the standard
   OTLP/gRPC port `integrity-sdk`'s `OTLPSpanExporter`/`OTLPMetricExporter` already
   target by default. A second listener, separate from the oracle's HTTP `BIND_ADDR`.
+- `ORACLE_REQUIRE_IDENTITY_DOC` — default `true` (oracle, Rust + Python). When
+  true, `POST /v1/agent/register/offchain` refuses bare (anonymous) registration
+  with `403` unless the request carries a DID document whose `id` matches the DID
+  with a `verificationMethod`, a valid XNS handle, or the invite token below.
+  `false` restores the legacy bare path for local development only.
+  `integrity-sdk`'s `register_offchain` auto-builds the DID document from the
+  keypair, so SDK/CLI clients need no change.
+- `ORACLE_REGISTRATION_INVITE_TOKEN` — optional operator-issued token (oracle)
+  presented by clients in the `X-Registration-Invite-Token` header to register
+  without a DID document or handle. Stored only as a SHA-256 digest, compared in
+  constant time, never logged. Unset disables the invite path.
+- `REGISTRATION_RATE_LIMIT_PER_MINUTE` — global off-chain registrations per
+  minute across all callers (oracle), default `30`.
+- `REGISTRATION_RATE_LIMIT_PER_IP_PER_MINUTE` — off-chain registrations per
+  minute per client IP (oracle), default `10`. Client IP is the first
+  `X-Forwarded-For` hop (Render proxy), validated as an IP, falling back to the
+  socket peer. Every registration attempt is logged structured
+  (`target: registration`, client IP, user-agent, DID, outcome, status; never
+  the invite token or signature).
 - `KYC_PROVIDER_KEYS` — comma-separated trusted KYC receipt issuers in
   `provider=hex-ed25519-public-key` form. Empty disables KYC receipt acceptance. Keys
   belong to independently operated commercial or self-hosted open-source verification

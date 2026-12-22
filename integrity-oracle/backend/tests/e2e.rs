@@ -1540,6 +1540,14 @@ impl V3Agent {
                 "ed25519_pubkey_hex": pubkey_hex,
                 "timestamp": ts,
                 "signature": self.sign_hex(&message),
+                "did_document": {
+                    "id": self.did,
+                    "controller": self.did,
+                    "verificationMethod": [{
+                        "id": format!("{}#key-1", self.did),
+                        "type": "Ed25519VerificationKey2020",
+                    }],
+                },
             }))
             .send()
             .await
