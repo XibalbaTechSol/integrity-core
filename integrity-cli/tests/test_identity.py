@@ -65,6 +65,25 @@ def test_load_private_key_missing_identity_raises_clear_error():
         identity.load_private_key("ghost")
 
 
+def test_slip10_ed25519_master_matches_the_spec_vector():
+    seed = bytes.fromhex("000102030405060708090a0b0c0d0e0f")
+    assert identity.derive_ed25519_seed(seed, "m").hex() == (
+        "2b4be7f19ee27bbf30c667b642d5f4aa69fd169872f8fc3059c08ebae2eb19e7"
+    )
+
+
+def test_slip10_ed25519_child_matches_the_spec_vector():
+    seed = bytes.fromhex("000102030405060708090a0b0c0d0e0f")
+    assert identity.derive_ed25519_seed(seed, "m/0'").hex() == (
+        "68e0fe46dfb67e368c75379acec591dad19df3cde26e63b93a8e704f1dade7a3"
+    )
+
+
+def test_slip10_ed25519_rejects_non_hardened_segments():
+    with pytest.raises(ValueError):
+        identity.derive_ed25519_seed(b"\x01" * 32, "m/0")
+
+
 def test_different_identities_get_different_dids():
     doc_a = identity.generate_identity("a")
     doc_b = identity.generate_identity("b")

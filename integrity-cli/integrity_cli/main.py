@@ -557,6 +557,78 @@ def identity_new(
     console.print_json(data=doc)
 
 
+@identity_app.command("from-mnemonic")
+def identity_from_mnemonic(
+    name: str = typer.Option("default", "--name", help="Local identity and wallet name to create"),
+    account_index: int = typer.Option(0, "--account-index", min=0, help="BIP44 account index for the EVM wallet"),
+    harness: Optional[str] = typer.Option(None, "--harness", help="Harness recorded in the DID document"),
+    display_name: Optional[str] = typer.Option(None, "--display-name", help="Name recorded in the DID document"),
+    force: bool = typer.Option(False, "--force", help="Overwrite an existing identity and wallet"),
+    json_output: bool = typer.Option(False, "--json", help=output.JSON_OPTION_HELP),
+):
+    """
+    Derive one identity AND its EVM wallet from one BIP39 mnemonic.
+
+    The mnemonic is read from a hidden prompt -- never an argument, so it never
+    reaches shell history or `ps`. Two keys are derived from it on separate
+    standard paths: the Ed25519 DID key (SLIP-0010 m/44'/0'/0'/0') and the EVM
+    wallet (BIP44 m/44'/60'/0'/0/<index>). One backup, two keys, two trust
+    domains. Requires INTEGRITY_WALLET_PASSWORD to encrypt the EVM keystore.
+    """
+    import getpass
+
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from eth_account import Account
+
+    rep = output.Reporter("identity", "from-mnemonic", json_mode=json_output)
+    if identity.identity_exists(name) and not force:
+        rep.fail(output.EXIT_NO, f"identity {name!r} already exists; pass --force to replace it", code="EXISTS")
+    if wallet.wallet_exists(name) and not force:
+        rep.fail(output.EXIT_NO, f"wallet {name!r} already exists; pass --force to replace it", code="WALLET_EXISTS")
+
+    mnemonic = getpass.getpass("BIP39 mnemonic (input hidden): ").strip()
+    if not mnemonic:
+        rep.fail(output.EXIT_USAGE, "no mnemonic given", code="NO_MNEMONIC")
+    if len(mnemonic.split()) not in (12, 15, 18, 21, 24):
+        rep.fail(output.EXIT_USAGE, "a BIP39 mnemonic has 12, 15, 18, 21 or 24 words", code="BAD_MNEMONIC")
+    try:
+        evm = Account.from_mnemonic(mnemonic, account_path=f"m/44'/60'/0'/0/{account_index}")
+    except Exception as e:  # noqa: BLE001 -- eth_account's wordlist/checksum errors
+        rep.fail(output.EXIT_USAGE, f"invalid mnemonic: {e}", code="BAD_MNEMONIC")
+    if not os.getenv("INTEGRITY_WALLET_PASSWORD"):
+        rep.fail(
+            output.EXIT_NO,
+            "INTEGRITY_WALLET_PASSWORD is not set; it encrypts the derived EVM keystore",
+            code="WALLET_PASSWORD",
+        )
+
+    seed = identity.derive_ed25519_seed(identity.mnemonic_seed(mnemonic))
+    keypair = Keypair(Ed25519PrivateKey.from_private_bytes(seed))
+    try:
+        doc = identity.persist_keypair(
+            name, keypair, force=force, harness=harness, display_name=display_name
+        )
+        wallet.import_evm_wallet(name, evm.key.hex(), force=force)
+    except (FileExistsError, wallet.WalletAlreadyExistsError) as e:
+        rep.fail(output.EXIT_NO, str(e), code="EXISTS")
+    except wallet.WalletPasswordNotSet as e:
+        rep.fail(output.EXIT_NO, str(e), code="WALLET_PASSWORD")
+
+    result = {
+        "name": name,
+        "did": doc["id"],
+        "evm_address": evm.address,
+        "ed25519_path": identity.ED25519_DERIVATION_PATH,
+        "evm_path": f"m/44'/60'/0'/0/{account_index}",
+    }
+    if json_output:
+        rep.result(result)
+        return
+    rep.info(f"identity   {doc['id']}")
+    rep.info(f"evm wallet {evm.address}")
+    rep.info("one mnemonic, two keys -- back up the mnemonic once and both survive")
+
+
 @identity_app.command("suites")
 def identity_suites(
     json_output: bool = typer.Option(False, "--json", help=output.JSON_OPTION_HELP),

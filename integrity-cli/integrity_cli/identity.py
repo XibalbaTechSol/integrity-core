@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import datetime
 import hashlib
+import hmac
 import os
 import stat
 from pathlib import Path
@@ -128,6 +129,64 @@ def document_path(name: str) -> Path:
 
 def identity_exists(name: str = "default") -> bool:
     return _key_path(name).exists()
+
+
+# SLIP-0010 (Ed25519) derivation. Ed25519 has no public-key derivation, so
+# every path segment must be hardened; that is the standard, not a shortcut.
+ED25519_DERIVATION_PATH = "m/44'/0'/0'/0'"
+
+
+def mnemonic_seed(mnemonic: str, passphrase: str = "") -> bytes:
+    """BIP39 seed for a mnemonic: PBKDF2-HMAC-SHA512, 2048 rounds."""
+    return hashlib.pbkdf2_hmac(
+        "sha512", mnemonic.encode("utf-8"), b"mnemonic" + passphrase.encode("utf-8"), 2048, dklen=64
+    )
+
+
+def derive_ed25519_seed(seed: bytes, path: str = ED25519_DERIVATION_PATH) -> bytes:
+    """SLIP-0010 Ed25519 private key at `path` (hardened segments only)."""
+    digest = hmac.new(b"ed25519 seed", seed, hashlib.sha512).digest()
+    key, chain = digest[:32], digest[32:]
+    for segment in [s for s in path.split("/")[1:] if s]:
+        if not segment.endswith("'"):
+            raise ValueError("SLIP-0010 Ed25519 only supports hardened derivation (segment must end in ')")
+        index = int(segment[:-1]) + 0x80000000
+        digest = hmac.new(chain, b"\x00" + key + index.to_bytes(4, "big"), hashlib.sha512).digest()
+        key, chain = digest[:32], digest[32:]
+    return key
+
+
+def persist_keypair(
+    name: str,
+    keypair,
+    *,
+    force: bool = False,
+    harness: str | None = None,
+    display_name: str | None = None,
+) -> dict:
+    """Write `keypair` as identity `name` and return its DID document.
+
+    Kept separate from `generate_identity` so a deterministic (mnemonic-
+    derived) key can be persisted with exactly the same file layout and
+    permissions as a random one without changing random generation.
+    """
+    from integrity_sdk.did import build_did_document
+
+    path = _key_path(name)
+    if path.exists() and not force:
+        raise FileExistsError(
+            f"Identity '{name}' already exists at {path}. Use --force to overwrite."
+        )
+    agent_dir(name).mkdir(parents=True, exist_ok=True)
+    path.write_bytes(keypair.private_pem())
+    os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
+    doc = build_did_document(keypair.public_bytes(), suite=keypair.suite_id)
+    if harness:
+        doc["harness"] = harness
+    if display_name:
+        doc["name"] = display_name
+    document_path(name).write_text(__import__("json").dumps(doc, indent=2) + "\n", encoding="utf-8")
+    return doc
 
 
 def generate_identity(name: str = "default", force: bool = False, suite: str = "ed25519") -> dict:
