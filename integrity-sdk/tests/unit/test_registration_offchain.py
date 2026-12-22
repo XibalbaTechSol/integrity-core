@@ -81,7 +81,7 @@ def test_register_offchain_sends_invite_token_header_only_when_given():
     ok = resp(201, {"agent_id": "a", "verification_tier": 1, "outcome": "created", "handle": None})
     with mock.patch("requests.post", return_value=ok) as post:
         register_offchain(URL, did_for(kp), kp, now=NOW)
-        assert post.call_args.kwargs["headers"] is None
+        assert "headers" not in post.call_args.kwargs
         register_offchain(URL, did_for(kp), kp, invite_token="invite-123", now=NOW)
         assert post.call_args.kwargs["headers"] == {"X-Registration-Invite-Token": "invite-123"}
 

@@ -115,13 +115,15 @@ def register_offchain(
     if tenant_id is not None:
         body["tenant_id"] = tenant_id
 
-    headers = {INVITE_TOKEN_HEADER: invite_token} if invite_token else None
+    # Only pass headers when there is an invite token, so existing callers and
+    # test doubles with the old post(url, json, timeout) shape keep working.
+    extra = {"headers": {INVITE_TOKEN_HEADER: invite_token}} if invite_token else {}
     try:
         resp = requests.post(
             f"{oracle_url.rstrip('/')}/v1/agent/register/offchain",
             json=body,
-            headers=headers,
             timeout=timeout,
+            **extra,
         )
     except requests.RequestException as exc:
         raise OffchainRegistrationError(None, str(exc)) from exc
