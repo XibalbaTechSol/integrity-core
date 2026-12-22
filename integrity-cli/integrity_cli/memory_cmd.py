@@ -112,12 +112,20 @@ def read_subject(folder: Path) -> dict[str, Any]:
             code="BAD_SUBJECT_FILE",
             exit_code=output.EXIT_USAGE,
         ) from exc
-    if payload.get("did_file_version") != DID_FILE_VERSION or not payload.get("subject"):
+    subject = payload.get("subject")
+    if payload.get("did_file_version") != DID_FILE_VERSION and isinstance(payload.get("did"), str):
+        # A v1 key identity (the agent.did.json `hooks install` writes) is still
+        # one subject: the engine derives `self` from whatever subject string the
+        # token's principal is bound to, and a did:integrity:<fingerprint> key DID
+        # is that string. The file version only decides which field carries it.
+        subject = payload["did"]
+    if not subject:
         raise MemoryError(
-            f"{path} is not a v2 subject document; run `integrity init`",
-            code="NOT_V2_SUBJECT",
+            f"{path} names no subject or did; run `integrity init` or `integrity hooks install`",
+            code="NO_SUBJECT",
             exit_code=output.EXIT_USAGE,
         )
+    payload["subject"] = subject
     payload["_path"] = str(path)
     return payload
 

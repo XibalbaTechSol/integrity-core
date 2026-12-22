@@ -129,6 +129,25 @@ def test_add_without_a_subject_document_is_a_usage_error(tmp_path, monkeypatch):
     assert not rec.requests, "nothing may be sent without a subject document"
 
 
+def test_a_v1_key_identity_is_a_subject_too(tmp_path, monkeypatch):
+    """`hooks install` writes a v1 agent.did.json; its `did` is the subject the engine scopes `self` to."""
+    root = tmp_path / "agent"
+    root.mkdir()
+    did = "did:integrity:" + "ab" * 32
+    (root / subject_cmd.DID_FILE_NAME).write_text(json.dumps({
+        "did_file_version": 1, "did": did, "public_key_multibase": "z6Mk",
+        "agent_id": "opencode", "harness": "opencode", "profile": None,
+    }))
+    rec = _install(monkeypatch, Recorder(201, {}))
+
+    result = runner.invoke(app, ["memory", "add", "hello", "--agent-dir", str(root)])
+
+    assert result.exit_code == 0, result.stdout
+    assert rec.requests[0].url.path == "/ns/self/document"
+    assert json.loads(rec.contents[0])["metadata"]["subject"] == did
+    assert memory_cmd.read_subject(root)["subject"] == did
+
+
 def test_add_refuses_an_empty_document(tmp_path, monkeypatch):
     root = _agent_dir(tmp_path, monkeypatch)
     rec = _install(monkeypatch, Recorder(201, {}))

@@ -4610,3 +4610,14 @@ integrity-core consumer wiring (this branch):
 - `register` now mints an XNS handle when `--handle` is omitted: normalized
   from `--name`/identity, checked via `integrity_sdk.xns`, numbered fallback
   when taken. An explicit handle is never availability-checked.
+
+## 2026-12-22 — `integrity memory` accepts v1 key identities
+
+- `memory_cmd.read_subject` now reads the subject from a v1 `agent.did.json`
+  (`did`) as well as a v2 document (`subject`). The engine's `self` namespace is
+  derived from the principal's subject string, so a key DID is a valid subject.
+- Codes: the refusal for a document naming neither is `NO_SUBJECT` (was
+  `NOT_V2_SUBJECT`).
+- Verified end to end against the upgraded Cortex engine with the OpenCode
+  principal: add and search both resolved `self` to
+  `subject-95a28047d0237715256f3295ff643b8c`.

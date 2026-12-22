@@ -196,7 +196,10 @@ harness-root `agent.did.json`. Explicit flags win over stored attribution
 without rewriting it. `register --onchain` now refuses a v2 subject identity
 explicitly instead of silently dropping the flag, and a node's raw
 "insufficient funds" error becomes an `UNFUNDED_GUARDIAN` message naming the
-guardian address, the RPC and the keystore to fund.
+guardian address, the RPC and the keystore to fund. `integrity memory add/search`
+accepts a v1 key identity's `agent.did.json` as well as a v2 subject document:
+the engine derives the `self` namespace from the principal's subject string,
+and a `did:integrity:<fingerprint>` key DID is a valid subject.
 
 Related: [integrity-sdk](integrity-sdk.md),
 [agent primitives](../concepts/agent-primitives.md),
