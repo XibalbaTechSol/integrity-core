@@ -164,7 +164,7 @@ def validate_erc8004_binding(
     """Validate one ERC-8004 passport binding against the v0.7 ``erc8004-binding`` shape."""
     xo, _, _, _ = _require_registration_ontology()
     graph = erc8004_binding_graph(binding, subject_did=subject_did)
-    result = xo.validate(graph, "erc8004-binding")
+    result = xo.validate(graph, "erc8004-binding", inference="none")
     if raise_on_fail and not result.conforms:
         raise Erc8004BindingInvalid(result)
     return result
