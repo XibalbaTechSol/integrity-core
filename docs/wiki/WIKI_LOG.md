@@ -4622,9 +4622,10 @@ integrity-core consumer wiring (this branch):
   principal: add and search both resolved `self` to
   `subject-95a28047d0237715256f3295ff643b8c`.
 ## 2026-12-22 — `identity from-mnemonic` (one seed, two keys)
+## 2026-12-22 — `integrity wallet inventory`
 
-- New `identity from-mnemonic`: from one hidden-prompt BIP39 mnemonic, writes
-  the Ed25519 DID identity (SLIP-0010 `m/44'/0'/0'/0'`) and the EVM wallet
-  keystore (BIP44 `m/44'/60'/0'/0/<index>`). One backup, two keys in separate
-  trust domains. Verified against SLIP-0010's Ed25519 test vectors.
+- New `wallet inventory [--json]`: groups EVM keystores by their public
+  address across `$INTEGRITY_WALLET_HOME` and the legacy
+  `~/.integrity-cli/identity` store, lists password files by name only, and
+  flags single-copy addresses. No password or key material is read.
 - Entity updated: integrity-cli.

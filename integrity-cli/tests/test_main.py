@@ -133,6 +133,21 @@ def test_identity_show_missing_identity_exits_nonzero():
     assert "No identity named 'nope'" in result.stdout
 
 
+def test_wallet_inventory_json_lists_a_generated_address(monkeypatch, tmp_path):
+    from integrity_cli import wallet
+
+    monkeypatch.setenv("INTEGRITY_WALLET_PASSWORD", "inventory-test-pw")
+    monkeypatch.setattr(wallet, "_LEGACY_IDENTITY_DIR", tmp_path / "legacy")
+    monkeypatch.setattr(wallet, "_default_password_roots", lambda: [])
+    account = wallet.generate_or_load_evm_wallet("agent-a")
+
+    result = runner.invoke(app, ["wallet", "inventory", "--json"])
+
+    assert result.exit_code == 0, result.stdout
+    payload = json.loads(result.stdout)
+    assert payload["addresses"][0]["address"] == account.address
+
+
 # --------------------------------------------------------------------------
 # register (was `agent register`; hard-renamed in the v3 CLI, no alias)
 # --------------------------------------------------------------------------
