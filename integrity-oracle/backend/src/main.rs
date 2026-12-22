@@ -107,7 +107,7 @@ async fn main() -> anyhow::Result<()> {
         .serve_with_shutdown(otlp_addr, shutdown_signal());
 
     tokio::try_join!(
-        async { axum::serve(listener, app).with_graceful_shutdown(shutdown_signal()).await.map_err(anyhow::Error::from) },
+        async { axum::serve(listener, app.into_make_service_with_connect_info::<std::net::SocketAddr>()).with_graceful_shutdown(shutdown_signal()).await.map_err(anyhow::Error::from) },
         async { otlp_server.await.map_err(anyhow::Error::from) },
     )?;
 

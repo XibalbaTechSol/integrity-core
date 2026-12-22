@@ -59,10 +59,12 @@ paths:
           description: Malformed DID, key, signature or handle
         '401':
           description: DID does not match key, bad signature, or timestamp outside the window
+        '403':
+          description: 'Bare registration refused: no valid DID document, handle, or invite token (ORACLE_REQUIRE_IDENTITY_DOC)'
         '409':
           description: DID bound to another key or handle, or handle taken
         '429':
-          description: Global registration rate limit exceeded
+          description: Per-IP or global registration rate limit exceeded
         '503':
           description: A handle was requested and on-chain XNS could not be checked
   /v1/agent/{id}:
@@ -594,6 +596,15 @@ paths:
       tags:
       - agents
       operationId: list_agents
+      parameters:
+      - name: tenant
+        in: path
+        description: Optional tenant filter (matches `did_document.tenant_id` / `tenantId` / `tenant`).
+        required: true
+        schema:
+          type:
+          - string
+          - 'null'
       responses:
         '200':
           description: All registered agents
@@ -612,6 +623,15 @@ paths:
         `/v1/agents` array remains unchanged for compatibility; sync workers must use this route
         and refuse snapshots whose operator-controlled finality bit is false.
       operationId: agent_directory_snapshot
+      parameters:
+      - name: tenant
+        in: path
+        description: Optional tenant filter (matches `did_document.tenant_id` / `tenantId` / `tenant`).
+        required: true
+        schema:
+          type:
+          - string
+          - 'null'
       responses:
         '200':
           description: Finality-bearing registered-agent directory
@@ -1191,6 +1211,11 @@ components:
             entry. Kept as a last-resort fallback below `handle` — most agents have none, and
             nothing in this system can write it (`register_agent` is an insert with no update
             path), so new naming should go through XNS.
+        tenant_id:
+          type:
+          - string
+          - 'null'
+          description: Ontology v0.7 tenant scope carried in `did_document`, when present.
         verification_tier:
           type: integer
           format: int32

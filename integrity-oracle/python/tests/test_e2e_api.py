@@ -45,6 +45,9 @@ def mock_app():
     config = MagicMock()
     config.telemetry_rate_limit_per_minute = 100
     config.registration_rate_limit_per_minute = 60
+    config.registration_rate_limit_per_ip_per_minute = 60
+    config.oracle_require_identity_doc = True
+    config.oracle_registration_invite_token_sha256 = None
     config.phi_backstop_mode = PhiBackstopMode.REJECT
     config.oracle_api_key = "test-secret"
     config.chain_id = 8453
@@ -109,6 +112,13 @@ def test_offchain_registration_valid_signature(mock_app):
         "ed25519_pubkey_hex": pub_hex,
         "timestamp": now,
         "signature": sig,
+        "did_document": {
+            "id": did,
+            "controller": did,
+            "verificationMethod": [
+                {"id": did + "#key-1", "type": "Ed25519VerificationKey2020"}
+            ],
+        },
     }
 
     res = client.post("/v1/agent/register/offchain", json=payload)
@@ -121,11 +131,17 @@ def test_offchain_registration_valid_signature(mock_app):
 def test_offchain_registration_invalid_did(mock_app):
     client, _, _ = mock_app
 
+    bad_did = "did:integrity:invalid_fingerprint_not_64_chars"
     payload = {
-        "did": "did:integrity:invalid_fingerprint_not_64_chars",
+        "did": bad_did,
         "ed25519_pubkey_hex": "00" * 32,
         "timestamp": int(time.time()),
         "signature": "00" * 64,
+        # Identity anchor present, so the request reaches proof verification.
+        "did_document": {
+            "id": bad_did,
+            "verificationMethod": [{"id": bad_did + "#key-1", "type": "Ed25519VerificationKey2020"}],
+        },
     }
 
     res = client.post("/v1/agent/register/offchain", json=payload)

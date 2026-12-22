@@ -61,7 +61,11 @@ def test_register_offchain_posts_signed_body():
         register_offchain(URL, did, kp, handle="bob", now=NOW)
     assert post.call_args.args[0] == URL + "/v1/agent/register/offchain"
     body = post.call_args.kwargs["json"]
-    assert set(body) == {"did", "ed25519_pubkey_hex", "timestamp", "signature", "handle"}
+    assert set(body) == {"did", "ed25519_pubkey_hex", "timestamp", "signature", "handle", "did_document"}
+    # Auto-built identity document satisfies the Oracle's identity gate.
+    assert body["did_document"]["id"] == did
+    assert body["did_document"]["verificationMethod"][0]["id"] == did + "#key-1"
+    assert body["did_document"]["verificationMethod"][0]["publicKeyMultibase"].startswith("z")
     assert body["handle"] == "bob"
     assert body["timestamp"] == NOW
     assert body["ed25519_pubkey_hex"] == kp.public_bytes().hex()
@@ -70,6 +74,26 @@ def test_register_offchain_posts_signed_body():
         signing_message(did, body["ed25519_pubkey_hex"], NOW),
         bytes.fromhex(body["signature"]),
     )
+
+
+def test_register_offchain_sends_invite_token_header_only_when_given():
+    kp = Keypair.generate()
+    ok = resp(201, {"agent_id": "a", "verification_tier": 1, "outcome": "created", "handle": None})
+    with mock.patch("requests.post", return_value=ok) as post:
+        register_offchain(URL, did_for(kp), kp, now=NOW)
+        assert post.call_args.kwargs["headers"] is None
+        register_offchain(URL, did_for(kp), kp, invite_token="invite-123", now=NOW)
+        assert post.call_args.kwargs["headers"] == {"X-Registration-Invite-Token": "invite-123"}
+
+
+def test_register_offchain_keeps_caller_supplied_did_document():
+    kp = Keypair.generate()
+    did = did_for(kp)
+    doc = {"id": did, "verificationMethod": [{"id": did + "#k", "type": "Custom"}]}
+    ok = resp(201, {"agent_id": "a", "verification_tier": 1, "outcome": "created", "handle": None})
+    with mock.patch("requests.post", return_value=ok) as post:
+        register_offchain(URL, did, kp, did_document=doc, now=NOW)
+    assert post.call_args.kwargs["json"]["did_document"] is doc
 
 
 def test_register_offchain_maps_201_and_200():

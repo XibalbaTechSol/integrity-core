@@ -41,7 +41,11 @@ pub fn router(state: AppState) -> Router {
             "/v1/agent/register",
             post(handlers::register_agent).layer(axum::middleware::from_fn(crate::legacy_access::log_legacy_hit)),
         )
-        .route("/v1/agent/register/offchain", post(handlers::register_agent_offchain))
+        .route(
+            "/v1/agent/register/offchain",
+            post(handlers::register_agent_offchain)
+                .layer(axum::middleware::from_fn(handlers::resolve_client_ip)),
+        )
         // Identity v2 subjects (four role-separated keys, signed envelopes, durable
         // memory-root gate). Ported from the Python oracle so `integrity init`
         // registers against this canonical Rust deployment, not only Python.
