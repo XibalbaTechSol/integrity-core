@@ -153,3 +153,15 @@ def test_attach_evm_account_adds_caip10_verification_method():
     # Original Ed25519 verification method must still be present — attaching
     # the EVM account extends the document, never replaces the DID key.
     assert any(vm["type"] == "Ed25519VerificationKey2020" for vm in doc["verificationMethod"])
+
+
+def test_attach_evm_account_is_idempotent_and_replaces_chain():
+    _, _, doc = did.load_or_create_did("agent-a")
+    addr = "0x1234567890123456789012345678901234567890"
+    # Simulate the live duplicate/stale-chain state, then re-attach.
+    for _ in range(3):
+        doc = did.attach_evm_account(doc, addr, chain_id=31337)
+    doc = did.attach_evm_account(doc, addr, chain_id=84532)
+    evm = [vm for vm in doc["verificationMethod"] if vm["id"].endswith("#evm-1")]
+    assert len(evm) == 1
+    assert evm[0]["blockchainAccountId"] == f"eip155:84532:{addr}"
