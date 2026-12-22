@@ -4593,3 +4593,14 @@ integrity-core consumer wiring (this branch):
 - Entity updated: integrity-oracle. Interface contract env list + `.env.example`
   updated. Deploy note: Render oracle autoDeploy is off — merging does not deploy;
   a manual deploy is required for the gate to take effect in production.
+
+## 2026-12-22 — CLI harness attribution + on-chain registration preflight
+
+- `identity new --harness/--display-name` and `register --harness/--name` carry
+  attribution in the DID document sent to the Oracle; explicit flags override
+  stored values without rewriting them.
+- `register --onchain` refuses v2 subject identities explicitly (was silently
+  ignored) and names an unfunded guardian wallet (`UNFUNDED_GUARDIAN`) instead
+  of surfacing the node's raw "insufficient funds" error.
+- Entity updated: integrity-cli. Interface contract §4.1 notes the optional
+  `harness`/`name` document members.

@@ -177,6 +177,17 @@ per-agent anchor -- now relies on `verifyLeaf`'s own `isAnchoredRoot` check, the
 guarantee, so it works correctly against B4's shared evidence anchor too.
 `tests/test_verify_decision_trace.py` (5/5).
 
+**Harness attribution and on-chain registration preflight, 2026-12-22**:
+`identity new` accepts `--harness`/`--display-name`, and `register` accepts
+`--harness`/`--name`; both are carried in the DID document sent to the Oracle
+(§4.1 now documents them as optional attribution members), so a non-Claude
+harness such as `opencode` is attributed at registration rather than only in a
+harness-root `agent.did.json`. Explicit flags win over stored attribution
+without rewriting it. `register --onchain` now refuses a v2 subject identity
+explicitly instead of silently dropping the flag, and a node's raw
+"insufficient funds" error becomes an `UNFUNDED_GUARDIAN` message naming the
+guardian address, the RPC and the keystore to fund.
+
 Related: [integrity-sdk](integrity-sdk.md),
 [agent primitives](../concepts/agent-primitives.md),
 [BCC](../concepts/bcc.md), [DID](../concepts/did.md).

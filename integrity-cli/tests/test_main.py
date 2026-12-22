@@ -155,6 +155,67 @@ def test_register_passes_handle(monkeypatch):
     assert calls[0]["oracle_url"] == "https://oracle.example"
 
 
+def test_register_carries_harness_and_name_into_did_document(monkeypatch):
+    calls = _stub_register_offchain(monkeypatch)
+    runner.invoke(app, ["identity", "new", "--harness", "opencode", "--display-name", "OpenCode"])
+    result = runner.invoke(app, ["register"])
+    assert result.exit_code == 0, result.stdout
+    assert calls[0]["did_document"]["harness"] == "opencode"
+    assert calls[0]["did_document"]["name"] == "OpenCode"
+
+
+def test_register_flags_override_stored_harness(monkeypatch):
+    calls = _stub_register_offchain(monkeypatch)
+    runner.invoke(app, ["identity", "new", "--harness", "opencode"])
+    result = runner.invoke(app, ["register", "--harness", "codex", "--name", "Codex"])
+    assert result.exit_code == 0, result.stdout
+    assert calls[0]["did_document"]["harness"] == "codex"
+    assert calls[0]["did_document"]["name"] == "Codex"
+
+
+def test_register_onchain_refuses_v2_subject_instead_of_ignoring_the_flag(monkeypatch, tmp_path):
+    from integrity_cli.subject_cmd import DID_FILE_VERSION
+
+    (tmp_path / "agent.did.json").write_text(
+        json.dumps({"did_file_version": DID_FILE_VERSION, "document": {}})
+    )
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["register", "--onchain"])
+    assert result.exit_code == 2, result.stdout
+    assert "--onchain is not supported for v2 subject identities" in result.stdout
+
+
+def test_register_onchain_names_the_unfunded_guardian(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from integrity_cli import main as cli_main
+
+    _stub_register_offchain(monkeypatch)
+    deployments = tmp_path / "deployments.json"
+    deployments.write_text(json.dumps({
+        "singletons": {"AgentRegistry": "0x111111111111111111111111111111111111111a"},
+    }))
+    guardian = "0x2222222222222222222222222222222222222222"
+    monkeypatch.setattr(cli_main.wallet, "generate_or_load_evm_wallet", lambda name: SimpleNamespace(address=guardian))
+    monkeypatch.setattr(cli_main.chain, "get_w3", lambda url: object())
+
+    def insufficient(*_a, **_k):
+        raise ValueError("insufficient funds for gas * price + value")
+
+    monkeypatch.setattr(cli_main.registration_onchain, "register_onchain", insufficient)
+    runner.invoke(app, ["identity", "new"])
+    result = runner.invoke(
+        app,
+        ["register", "--onchain", "--rpc-url", "https://rpc.example",
+         "--deployments-file", str(deployments)],
+    )
+    assert result.exit_code == 1, result.stdout
+    flat = " ".join(result.stdout.split())  # the console wraps at terminal width
+    assert guardian in flat
+    assert "cannot pay for gas" in flat
+    assert "keystore.json" in flat
+
+
 def test_register_reports_conflict_exit_1(monkeypatch):
     from integrity_sdk.registration_offchain import OffchainRegistrationError
 
