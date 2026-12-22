@@ -4593,3 +4593,11 @@ integrity-core consumer wiring (this branch):
 - Entity updated: integrity-oracle. Interface contract env list + `.env.example`
   updated. Deploy note: Render oracle autoDeploy is off — merging does not deploy;
   a manual deploy is required for the gate to take effect in production.
+
+## 2026-12-22 — `identity from-mnemonic` (one seed, two keys)
+
+- New `identity from-mnemonic`: from one hidden-prompt BIP39 mnemonic, writes
+  the Ed25519 DID identity (SLIP-0010 `m/44'/0'/0'/0'`) and the EVM wallet
+  keystore (BIP44 `m/44'/60'/0'/0/<index>`). One backup, two keys in separate
+  trust domains. Verified against SLIP-0010's Ed25519 test vectors.
+- Entity updated: integrity-cli.
