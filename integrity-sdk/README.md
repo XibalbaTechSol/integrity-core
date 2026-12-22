@@ -65,6 +65,10 @@ print(reg.agent_id, reg.verification_tier, reg.outcome)
 The agent signs `(did, pubkey, timestamp)` with its own Ed25519 key, and the Oracle
 records it at verification tier 1. Nothing touches the chain. A handle is checked
 in both namespaces: the Oracle directory and the on-chain `XibalbaNameService`.
+The Oracle refuses bare (anonymous) registration by default
+(`ORACLE_REQUIRE_IDENTITY_DOC`): `register_offchain` auto-builds the DID document
+from the keypair when none is supplied, and accepts `invite_token=` for
+operator-invited registrations without a document or handle.
 
 The on-chain path is optional, and it is not in this SDK yet. It adds an
 `AgentRegistry` existence record and a confined `SovereignAgent` actor, and arrives
