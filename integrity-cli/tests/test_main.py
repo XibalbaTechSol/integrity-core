@@ -87,6 +87,46 @@ def test_identity_new_refuses_overwrite_without_force():
     assert result.exit_code == 0
 
 
+_TEST_MNEMONIC = "test test test test test test test test test test test junk"
+
+
+def test_identity_from_mnemonic_derives_a_did_and_evm_wallet(monkeypatch):
+    monkeypatch.setenv("INTEGRITY_WALLET_PASSWORD", "mnemonic-test-pw")
+    monkeypatch.setattr("getpass.getpass", lambda *_a, **_k: _TEST_MNEMONIC)
+
+    result = runner.invoke(app, ["identity", "from-mnemonic", "--name", "pair", "--json"])
+
+    assert result.exit_code == 0, result.stdout
+    payload = json.loads(result.stdout)
+    assert payload["did"].startswith("did:integrity:")
+    # The standard test mnemonic's first BIP44 account.
+    assert payload["evm_address"] == "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+    assert payload["ed25519_path"] == "m/44'/0'/0'/0'"
+    assert "junk" not in result.stdout, "the mnemonic must never be echoed"
+
+
+def test_identity_from_mnemonic_is_deterministic(monkeypatch):
+    monkeypatch.setenv("INTEGRITY_WALLET_PASSWORD", "mnemonic-test-pw")
+    monkeypatch.setattr("getpass.getpass", lambda *_a, **_k: _TEST_MNEMONIC)
+
+    first = json.loads(runner.invoke(app, ["identity", "from-mnemonic", "--name", "a", "--json"]).stdout)
+    second = json.loads(runner.invoke(app, ["identity", "from-mnemonic", "--name", "b", "--json"]).stdout)
+
+    assert first["did"] == second["did"]
+    assert first["evm_address"] == second["evm_address"]
+
+
+def test_identity_from_mnemonic_refuses_an_existing_identity_without_force(monkeypatch):
+    monkeypatch.setenv("INTEGRITY_WALLET_PASSWORD", "mnemonic-test-pw")
+    monkeypatch.setattr("getpass.getpass", lambda *_a, **_k: _TEST_MNEMONIC)
+    runner.invoke(app, ["identity", "from-mnemonic", "--name", "pair"])
+
+    result = runner.invoke(app, ["identity", "from-mnemonic", "--name", "pair"])
+
+    assert result.exit_code == 1
+    assert "already exists" in result.stdout
+
+
 def test_identity_show_missing_identity_exits_nonzero():
     result = runner.invoke(app, ["identity", "show", "--name", "nope"])
     assert result.exit_code == 1
