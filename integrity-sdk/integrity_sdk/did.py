@@ -206,14 +206,23 @@ def attach_evm_account(doc: dict, evm_address: str, chain_id: int) -> dict:
     shape.
     """
     key_id = f"{doc['id']}#evm-1"
-    doc.setdefault("verificationMethod", []).append(
-        {
-            "id": key_id,
-            "type": "EcdsaSecp256k1RecoveryMethod2020",
-            "controller": doc["id"],
-            "blockchainAccountId": f"eip155:{chain_id}:{evm_address}",
-        }
-    )
+    method = {
+        "id": key_id,
+        "type": "EcdsaSecp256k1RecoveryMethod2020",
+        "controller": doc["id"],
+        "blockchainAccountId": f"eip155:{chain_id}:{evm_address}",
+    }
+    # Idempotent: re-attaching (e.g. re-registration, or correcting the
+    # chain id from a local-dev 31337 binding to Base Sepolia 84532)
+    # replaces any existing #evm-1 entry instead of appending duplicates
+    # with the same id. Live Oracle data had one agent with seven copies.
+    methods = [
+        vm
+        for vm in doc.setdefault("verificationMethod", [])
+        if not (isinstance(vm, dict) and vm.get("id") == key_id)
+    ]
+    methods.append(method)
+    doc["verificationMethod"] = methods
     return doc
 
 
