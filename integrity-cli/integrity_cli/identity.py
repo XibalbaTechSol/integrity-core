@@ -131,14 +131,6 @@ def identity_exists(name: str = "default") -> bool:
     return _key_path(name).exists()
 
 
-def generate_identity(
-    name: str = "default",
-    force: bool = False,
-    suite: str = "ed25519",
-    *,
-    harness: str | None = None,
-    display_name: str | None = None,
-) -> dict:
 # SLIP-0010 (Ed25519) derivation. Ed25519 has no public-key derivation, so
 # every path segment must be hardened; that is the standard, not a shortcut.
 ED25519_DERIVATION_PATH = "m/44'/0'/0'/0'"
@@ -174,9 +166,8 @@ def persist_keypair(
 ) -> dict:
     """Write `keypair` as identity `name` and return its DID document.
 
-    Kept separate from `generate_identity` so a deterministic (mnemonic-
-    derived) key can be persisted with exactly the same file layout and
-    permissions as a random one without changing random generation.
+    The one place identity files are written: random generation and
+    mnemonic derivation share the layout, permissions and attribution.
     """
     from integrity_sdk.did import build_did_document
 
@@ -197,37 +188,25 @@ def persist_keypair(
     return doc
 
 
-def generate_identity(name: str = "default", force: bool = False, suite: str = "ed25519") -> dict:
-    """Generate a new keypair under `suite` (`ed25519` default, `ml-dsa-65`,
-    `hybrid-ed25519-ml-dsa-65`, etc.) and persist the private key locally.
+def generate_identity(
+    name: str = "default",
+    force: bool = False,
+    suite: str = "ed25519",
+    *,
+    harness: str | None = None,
+    display_name: str | None = None,
+) -> dict:
+    """Generate a new keypair under `suite` and persist the private key locally.
 
     `harness` and `display_name` are optional attribution recorded in the
-    stored DID document. They are what the Oracle's registration gate reads
-    (the harness an agent runs in, and the name it is shown under), so an
-    operator registering a non-Claude harness does not have to hand-edit
-    the document afterwards.
-
-    Returns the DID document for the new identity. Raises FileExistsError if
-    an identity with this name already exists and force=False.
+    stored DID document. Returns the DID document for the new identity.
+    Raises FileExistsError if an identity with this name already exists and
+    force=False.
     """
-    from integrity_sdk.did import Keypair, build_did_document
+    from integrity_sdk.did import Keypair
 
-    path = _key_path(name)
-    if path.exists() and not force:
-        raise FileExistsError(
-            f"Identity '{name}' already exists at {path}. Use --force to overwrite."
-        )
-    agent_dir(name).mkdir(parents=True, exist_ok=True)
     keypair = Keypair.generate(suite=suite)
-    path.write_bytes(keypair.private_pem())
-    os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
-    doc = build_did_document(keypair.public_bytes(), suite=keypair.suite_id)
-    if harness:
-        doc["harness"] = harness
-    if display_name:
-        doc["name"] = display_name
-    document_path(name).write_text(__import__("json").dumps(doc, indent=2) + "\n", encoding="utf-8")
-    return doc
+    return persist_keypair(name, keypair, force=force, harness=harness, display_name=display_name)
 
 
 def load_keypair(name: str = "default"):
