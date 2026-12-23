@@ -210,6 +210,125 @@ def test_register_passes_handle(monkeypatch):
     assert calls[0]["oracle_url"] == "https://oracle.example"
 
 
+def test_register_carries_harness_and_name_into_did_document(monkeypatch):
+    calls = _stub_register_offchain(monkeypatch)
+    runner.invoke(app, ["identity", "new", "--harness", "opencode", "--display-name", "OpenCode"])
+    result = runner.invoke(app, ["register"])
+    assert result.exit_code == 0, result.stdout
+    assert calls[0]["did_document"]["harness"] == "opencode"
+    assert calls[0]["did_document"]["name"] == "OpenCode"
+
+
+def test_register_flags_override_stored_harness(monkeypatch):
+    calls = _stub_register_offchain(monkeypatch)
+    runner.invoke(app, ["identity", "new", "--harness", "opencode"])
+    result = runner.invoke(app, ["register", "--harness", "codex", "--name", "Codex"])
+    assert result.exit_code == 0, result.stdout
+    assert calls[0]["did_document"]["harness"] == "codex"
+    assert calls[0]["did_document"]["name"] == "Codex"
+
+
+def test_handle_slug_normalizes_to_the_oracle_rule():
+    from integrity_cli.main import _handle_slug
+
+    assert _handle_slug("OpenCode Harness!") == "opencode-harness"
+    assert _handle_slug("9lives") == "agent-9lives"  # must start with a letter
+    assert _handle_slug(None, "") == "agent"
+    assert len(_handle_slug("a" * 100)) == 32
+
+
+def _stub_availability(monkeypatch, taken=()):
+    from integrity_sdk.xns import HandleAvailability
+
+    checked = []
+
+    def fake(oracle_url, handle, **kwargs):
+        checked.append(handle)
+        available = handle not in taken
+        return HandleAvailability(
+            handle=handle, available=available, valid=True,
+            directory_available=available, onchain="free", suggestions=(),
+        )
+
+    monkeypatch.setattr("integrity_sdk.xns.check_handle_availability", fake)
+    return checked
+
+
+def test_register_mints_a_handle_when_omitted(monkeypatch):
+    calls = _stub_register_offchain(monkeypatch)
+    checked = _stub_availability(monkeypatch)
+    runner.invoke(app, ["identity", "new"])
+    result = runner.invoke(app, ["register", "--name", "OpenCode"])
+    assert result.exit_code == 0, result.stdout
+    assert calls[0]["handle"] == "opencode"
+    assert checked == ["opencode"]
+
+
+def test_register_falls_back_to_a_numbered_handle_when_taken(monkeypatch):
+    calls = _stub_register_offchain(monkeypatch)
+    _stub_availability(monkeypatch, taken={"opencode"})
+    runner.invoke(app, ["identity", "new"])
+    result = runner.invoke(app, ["register", "--name", "OpenCode"])
+    assert result.exit_code == 0, result.stdout
+    assert calls[0]["handle"] == "opencode-1"
+
+
+def test_register_uses_an_explicit_handle_without_checking(monkeypatch):
+    calls = _stub_register_offchain(monkeypatch)
+
+    def must_not_check(*_a, **_k):
+        raise AssertionError("an explicit --handle must not be availability-checked")
+
+    monkeypatch.setattr("integrity_sdk.xns.check_handle_availability", must_not_check)
+    runner.invoke(app, ["identity", "new"])
+    result = runner.invoke(app, ["register", "--handle", "my-bot"])
+    assert result.exit_code == 0, result.stdout
+    assert calls[0]["handle"] == "my-bot"
+
+
+def test_register_onchain_refuses_v2_subject_instead_of_ignoring_the_flag(monkeypatch, tmp_path):
+    from integrity_cli.subject_cmd import DID_FILE_VERSION
+
+    (tmp_path / "agent.did.json").write_text(
+        json.dumps({"did_file_version": DID_FILE_VERSION, "document": {}})
+    )
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["register", "--onchain"])
+    assert result.exit_code == 2, result.stdout
+    assert "--onchain is not supported for v2 subject identities" in result.stdout
+
+
+def test_register_onchain_names_the_unfunded_guardian(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from integrity_cli import main as cli_main
+
+    _stub_register_offchain(monkeypatch)
+    deployments = tmp_path / "deployments.json"
+    deployments.write_text(json.dumps({
+        "singletons": {"AgentRegistry": "0x111111111111111111111111111111111111111a"},
+    }))
+    guardian = "0x2222222222222222222222222222222222222222"
+    monkeypatch.setattr(cli_main.wallet, "generate_or_load_evm_wallet", lambda name: SimpleNamespace(address=guardian))
+    monkeypatch.setattr(cli_main.chain, "get_w3", lambda url: object())
+
+    def insufficient(*_a, **_k):
+        raise ValueError("insufficient funds for gas * price + value")
+
+    monkeypatch.setattr(cli_main.registration_onchain, "register_onchain", insufficient)
+    runner.invoke(app, ["identity", "new"])
+    result = runner.invoke(
+        app,
+        ["register", "--onchain", "--rpc-url", "https://rpc.example",
+         "--deployments-file", str(deployments)],
+    )
+    assert result.exit_code == 1, result.stdout
+    flat = " ".join(result.stdout.split())  # the console wraps at terminal width
+    assert guardian in flat
+    assert "cannot pay for gas" in flat
+    assert "keystore.json" in flat
+
+
 def test_register_reports_conflict_exit_1(monkeypatch):
     from integrity_sdk.registration_offchain import OffchainRegistrationError
 

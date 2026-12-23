@@ -66,6 +66,16 @@ volume endpoints that call it.
    running (`docker compose up -d oracle-backend`) until the Render copy has been stable for a
    few days. The local DB is never modified by this procedure.
 
+### On-chain registration needs the attester key
+
+`register --onchain` asks the Oracle to attest the AgentRegistry payload. The Oracle signs only
+when `ATTESTER_PRIVATE_KEY` is set (the secp256k1 key of the address holding `ATTESTER_ROLE` on
+AgentRegistry); otherwise it answers `503 attester key is not configured on this Oracle`. The
+key is declared `sync: false` in `oracle.render.yaml`, so it must be entered in the Render
+dashboard and is never committed. Off-chain registration (`register`, no `--onchain`) does not
+need it. The same applies to the local Oracle container: set the variable in its environment to
+exercise the on-chain path locally.
+
 ## Boot test (local, before any deploy)
 
 ```bash

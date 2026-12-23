@@ -131,6 +131,14 @@ def identity_exists(name: str = "default") -> bool:
     return _key_path(name).exists()
 
 
+def generate_identity(
+    name: str = "default",
+    force: bool = False,
+    suite: str = "ed25519",
+    *,
+    harness: str | None = None,
+    display_name: str | None = None,
+) -> dict:
 # SLIP-0010 (Ed25519) derivation. Ed25519 has no public-key derivation, so
 # every path segment must be hardened; that is the standard, not a shortcut.
 ED25519_DERIVATION_PATH = "m/44'/0'/0'/0'"
@@ -193,6 +201,12 @@ def generate_identity(name: str = "default", force: bool = False, suite: str = "
     """Generate a new keypair under `suite` (`ed25519` default, `ml-dsa-65`,
     `hybrid-ed25519-ml-dsa-65`, etc.) and persist the private key locally.
 
+    `harness` and `display_name` are optional attribution recorded in the
+    stored DID document. They are what the Oracle's registration gate reads
+    (the harness an agent runs in, and the name it is shown under), so an
+    operator registering a non-Claude harness does not have to hand-edit
+    the document afterwards.
+
     Returns the DID document for the new identity. Raises FileExistsError if
     an identity with this name already exists and force=False.
     """
@@ -208,6 +222,10 @@ def generate_identity(name: str = "default", force: bool = False, suite: str = "
     path.write_bytes(keypair.private_pem())
     os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
     doc = build_did_document(keypair.public_bytes(), suite=keypair.suite_id)
+    if harness:
+        doc["harness"] = harness
+    if display_name:
+        doc["name"] = display_name
     document_path(name).write_text(__import__("json").dumps(doc, indent=2) + "\n", encoding="utf-8")
     return doc
 
@@ -264,12 +282,47 @@ def did_document_for_key(public_key: Ed25519PublicKey) -> dict:
     }
 
 
-def did_document(name: str = "default") -> dict:
-    """Load a local identity and return its DID document (supports all registered suites)."""
+def _stored_document(name: str) -> dict:
+    """The DID document persisted at `identity new` time, or {} if unreadable.
+
+    Only attribution fields are reused from it; the cryptographic material is
+    always rebuilt from the private key, so a stale stored copy can never
+    change the DID or its verification methods.
+    """
+    try:
+        import json
+
+        data = json.loads(document_path(name).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def did_document(
+    name: str = "default",
+    *,
+    harness: str | None = None,
+    display_name: str | None = None,
+) -> dict:
+    """Load a local identity and return its DID document (supports all registered suites).
+
+    Attribution stored by `identity new` (`harness`, `name`) is carried over,
+    and explicit arguments win over it. This is the document sent to the
+    Oracle by `register`, so the agent's harness and display name reach the
+    registration gate instead of being dropped at the CLI boundary.
+    """
     from integrity_sdk.did import build_did_document
 
     kp = load_keypair(name)
-    return build_did_document(kp.public_bytes(), suite=kp.suite_id)
+    doc = build_did_document(kp.public_bytes(), suite=kp.suite_id)
+    stored = _stored_document(name)
+    stored_harness = stored.get("harness")
+    stored_name = stored.get("name")
+    if harness or stored_harness:
+        doc["harness"] = harness or stored_harness
+    if display_name or stored_name:
+        doc["name"] = display_name or stored_name
+    return doc
 
 
 def attach_evm_account(doc: dict, evm_address: str, chain_id: int) -> dict:

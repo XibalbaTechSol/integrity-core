@@ -177,6 +177,29 @@ per-agent anchor -- now relies on `verifyLeaf`'s own `isAnchoredRoot` check, the
 guarantee, so it works correctly against B4's shared evidence anchor too.
 `tests/test_verify_decision_trace.py` (5/5).
 
+**Automatic XNS handle minting, 2026-12-22**: `register` no longer leaves an
+agent unaddressable by name when `--handle` is omitted. It derives a handle
+from `--name` (else the identity label), normalizes it to the Oracle's
+`validate_xns_handle` rule (3-32 chars, leading lowercase letter), checks it
+through `integrity_sdk.xns.check_handle_availability` (the Oracle's single
+directory + on-chain answer), and tries numbered variants when taken. An
+explicit `--handle` is used verbatim with no check; a failed availability
+check degrades to the derived stem because the Oracle's insert is still
+authoritative.
+
+**Harness attribution and on-chain registration preflight, 2026-12-22**:
+`identity new` accepts `--harness`/`--display-name`, and `register` accepts
+`--harness`/`--name`; both are carried in the DID document sent to the Oracle
+(§4.1 now documents them as optional attribution members), so a non-Claude
+harness such as `opencode` is attributed at registration rather than only in a
+harness-root `agent.did.json`. Explicit flags win over stored attribution
+without rewriting it. `register --onchain` now refuses a v2 subject identity
+explicitly instead of silently dropping the flag, and a node's raw
+"insufficient funds" error becomes an `UNFUNDED_GUARDIAN` message naming the
+guardian address, the RPC and the keystore to fund. `integrity memory add/search`
+accepts a v1 key identity's `agent.did.json` as well as a v2 subject document:
+the engine derives the `self` namespace from the principal's subject string,
+and a `did:integrity:<fingerprint>` key DID is a valid subject.
 **`integrity wallet inventory`, 2026-12-22**: read-only, password-free map
 of every EVM keystore address. Scans `$INTEGRITY_WALLET_HOME` (default
 `~/.integrity/wallet`) plus the legacy flat `~/.integrity-cli/identity`

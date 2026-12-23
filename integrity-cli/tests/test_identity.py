@@ -52,6 +52,22 @@ def test_did_document_matches_interface_contract_shape():
     assert vm["publicKeyMultibase"].startswith("z")
 
 
+def test_harness_and_name_attribution_roundtrip_into_did_document():
+    identity.generate_identity("default", harness="opencode", display_name="OpenCode")
+    doc = identity.did_document("default")
+    assert doc["harness"] == "opencode"
+    assert doc["name"] == "OpenCode"
+    # An explicit argument wins over the stored attribution, and reading with
+    # an override never rewrites the stored document.
+    assert identity.did_document("default", harness="codex")["harness"] == "codex"
+    assert identity.did_document("default")["harness"] == "opencode"
+
+
+def test_did_document_without_attribution_keeps_interface_contract_shape():
+    identity.generate_identity("default")
+    assert set(identity.did_document("default")) == {"id", "controller", "created", "verificationMethod"}
+
+
 def test_load_private_key_roundtrips_with_generated_identity():
     doc = identity.generate_identity("default")
     loaded = identity.load_private_key("default")

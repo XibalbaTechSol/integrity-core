@@ -225,6 +225,14 @@ is what limits who can ask it. Its path rule and wire format are in §15.5.
 ```
 Real Ed25519 only (via the `cryptography` library) — no HMAC pseudo-signature fallback.
 
+Optional attribution members may accompany the core shape: `harness` (the agent
+harness the identity runs in, e.g. `claude-code`, `opencode`) and `name` (the
+human-readable display name). `integrity-cli`'s `identity new --harness/
+--display-name` and `register --harness/--name` write them, and the Oracle's
+registration gate reads `name` for the agent's display name. Consumers must
+ignore members they do not know; they never change `id`, `controller` or the
+verification methods.
+
 ### 4.2 BCC Commitment (the "Behavioral Commitment Chain" intent-lock object)
 
 Per-action correlation follows [`spec/invocation-id-v1.md`](../spec/invocation-id-v1.md).

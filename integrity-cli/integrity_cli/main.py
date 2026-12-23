@@ -540,6 +540,13 @@ def identity_new(
         help="Cryptographic signature suite (ed25519 | ed448 | ml-dsa-44 | ml-dsa-65 | ml-dsa-87 | hybrid-ed25519-ml-dsa-65)",
     ),
     force: bool = typer.Option(False, "--force", help="Overwrite an existing identity with this name"),
+    harness: Optional[str] = typer.Option(
+        None, "--harness",
+        help="Harness this identity runs in (e.g. claude-code, opencode); recorded in the DID document",
+    ),
+    display_name: Optional[str] = typer.Option(
+        None, "--display-name", help="Human-readable name recorded in the DID document",
+    ),
 ):
     """
     Generate a new keypair under the chosen cryptographic suite (`ed25519` default,
@@ -549,7 +556,9 @@ def identity_new(
     (file mode 0600) and is never printed to the terminal.
     """
     try:
-        doc = identity.generate_identity(name, force=force, suite=suite)
+        doc = identity.generate_identity(
+            name, force=force, suite=suite, harness=harness, display_name=display_name
+        )
     except (FileExistsError, ValueError) as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
         raise typer.Exit(1)
@@ -729,16 +738,105 @@ def init(
     )
 
 
+_HANDLE_MAX_LEN = 32
+
+
+def _handle_slug(*candidates: Optional[str]) -> str:
+    """A valid XNS handle stem from the first usable candidate.
+
+    The Oracle's rules (`validate_xns_handle`): 3-32 chars, starts with a
+    lowercase letter, then lowercase letters, digits, '.', '-' or '_'.
+    """
+    import re
+
+    for raw in candidates:
+        if not raw:
+            continue
+        slug = re.sub(r"[^a-z0-9._-]+", "-", raw.strip().lower())
+        slug = re.sub(r"-{2,}", "-", slug).strip("._-")
+        if not slug:
+            continue
+        if not slug[0].isalpha():
+            slug = f"agent-{slug}"
+        slug = slug[:_HANDLE_MAX_LEN].strip("._-")
+        if len(slug) >= 3:
+            return slug
+    return "agent"
+
+
+def _resolve_registration_handle(
+    rep: output.Reporter,
+    oracle_url: str,
+    requested: Optional[str],
+    *,
+    identity_name: str,
+    display_name: Optional[str],
+) -> str:
+    """The handle a registration will claim: the operator's, or a minted free one.
+
+    Registration used to leave `handle` empty unless the operator remembered
+    `--handle`, which made an otherwise complete agent unaddressable by name.
+    With no explicit handle we derive one from the agent's display name or
+    identity label, check it through the Oracle's single availability
+    implementation (directory + on-chain XNS), and fall back to numbered
+    variants. A failed check never blocks registration: the Oracle's own
+    insert remains authoritative.
+    """
+    if requested:
+        return requested
+
+    from integrity_sdk.xns import XnsAvailabilityError, check_handle_availability
+
+    base = _handle_slug(display_name, identity_name)
+    candidates = [base]
+    for n in range(1, 5):
+        stem = base[: _HANDLE_MAX_LEN - len(str(n)) - 1].rstrip("._-")
+        candidates.append(f"{stem}-{n}")
+    try:
+        for candidate in candidates:
+            availability = check_handle_availability(oracle_url, candidate)
+            for suggestion in availability.suggestions:
+                if suggestion not in candidates:
+                    candidates.append(suggestion)
+            if availability.available:
+                if candidate != base:
+                    rep.info(f"[yellow]XNS handle {base!r} is taken; using {candidate!r}.[/yellow]")
+                return candidate
+            if availability.unverified and candidate == base:
+                rep.info(
+                    f"[yellow]XNS handle {base!r} could not be verified on-chain; "
+                    "claiming it in the Oracle directory.[/yellow]"
+                )
+                return candidate
+    except XnsAvailabilityError as exc:
+        rep.info(f"[yellow]XNS availability check failed ({exc}); registering {base!r} without it.[/yellow]")
+        return base
+    rep.fail(
+        output.EXIT_NO,
+        f"no free XNS handle derived from {base!r}; pass --handle with another name",
+        code="HANDLE_UNAVAILABLE",
+    )
+
+
 @app.command("register")
 def register(
     identity_name: str = typer.Option(
         "default", "--identity", help="Local identity to register (see `integrity identity new`)"
     ),
     handle: Optional[str] = typer.Option(
-        None, "--handle", help="Optional unique XNS handle to claim for this agent"
+        None, "--handle",
+        help="XNS handle to claim. Default: derived from --name/--identity, with a numbered "
+             "fallback when the first choice is taken",
     ),
     tenant: Optional[str] = typer.Option(
         None, "--tenant", help="Tenant the agent registers into (e.g. jacob-v-universe-org)"
+    ),
+    harness: Optional[str] = typer.Option(
+        None, "--harness",
+        help="Harness this agent runs in (e.g. opencode); recorded in the DID document sent to the Oracle",
+    ),
+    display_name: Optional[str] = typer.Option(
+        None, "--name", help="Display name recorded in the DID document sent to the Oracle",
     ),
     oracle_url: Optional[str] = typer.Option(
         None, "--oracle-url", help="integrity-oracle base URL (env/config ORACLE_URL)"
@@ -790,6 +888,16 @@ def register(
     from . import subject_cmd
 
     if v2 or subject_cmd.has_v2_identity():
+        if onchain:
+            # The v2 subject route owns its own registration record; silently
+            # dropping --onchain would make a script believe the chain write
+            # happened. Refuse instead, before any network call.
+            rep.fail(
+                output.EXIT_USAGE,
+                "--onchain is not supported for v2 subject identities; run the on-chain record "
+                "for a v1 identity (identity new) or use the console's registration flow",
+                code="USAGE",
+            )
         subject_cmd.register_subject(
             oracle_url=oracle_url, tenant=tenant, json_output=json_output
         )
@@ -822,12 +930,19 @@ def register(
             rep.fail(output.EXIT_NO, f"no AgentRegistry in {deployments_file}: registration v3 is not "
                      "deployed on this chain", code="NO_AGENT_REGISTRY")
     try:
-        doc = identity.did_document(identity_name)
+        doc = identity.did_document(identity_name, harness=harness, display_name=display_name)
         kp = identity.load_keypair(identity_name)
     except (FileNotFoundError, TypeError, ValueError) as e:
         rep.fail(output.EXIT_NO, str(e), code="NO_IDENTITY")
     agent_did = doc["id"]
     oracle_url = oracle_url or config.get_config_value("ORACLE_URL")
+    handle = _resolve_registration_handle(
+        rep,
+        oracle_url,
+        handle,
+        identity_name=identity_name,
+        display_name=display_name or doc.get("name"),
+    )
 
     try:
         with rep.console.status("[bold blue]Registering with Oracle..."):
@@ -856,10 +971,14 @@ def register(
             **({"onchain": onchain_doc} if onchain else {}),
         })
     else:
-        typer.echo(f"registered {result.agent_id} tier={result.verification_tier} ({result.outcome})")
+        handle_note = f" handle={result.handle}" if result.handle else ""
+        typer.echo(f"registered {result.agent_id} tier={result.verification_tier} ({result.outcome}){handle_note}")
         if onchain_doc is not None:
             actor = onchain_doc["actor"] or "none (existence-only)"
-            typer.echo(f"on-chain: {onchain_doc['outcome']} actor={actor} tx={onchain_doc['tx'] or '-'}")
+            typer.echo(
+                f"on-chain: {onchain_doc['outcome']} guardian={onchain_doc['guardian']} "
+                f"actor={actor} tx={onchain_doc['tx'] or '-'}"
+            )
 
 
 def _register_onchain(
@@ -899,6 +1018,15 @@ def _register_onchain(
         rep.fail(output.EXIT_NO, f"Oracle refused the {e.stage}: {e.detail}",
                  code=f"HTTP_{e.status}" if e.status is not None else "ATTESTATION_MISMATCH")
     except Exception as e:  # noqa: BLE001 -- reverts, RPC outages; classified below
+        if "insufficient funds" in str(e).lower():
+            # The node's raw message names no wallet, and the operator has one
+            # keystore per identity: say which address to fund and where it lives.
+            rep.fail(
+                output.EXIT_NO,
+                f"guardian wallet {guardian.address} cannot pay for gas on {redact_url(rpc_url)}: {e}. "
+                f"Fund it first (keystore: {wallet.wallet_dir(identity_name) / 'keystore.json'}).",
+                code="UNFUNDED_GUARDIAN",
+            )
         exit_code = output.exit_code_for_chain_error(e)
         if exit_code == output.EXIT_REVERT:
             name = registration_onchain.revert_name(e) or "unknown error"

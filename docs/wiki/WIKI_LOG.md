@@ -4594,6 +4594,34 @@ integrity-core consumer wiring (this branch):
   updated. Deploy note: Render oracle autoDeploy is off — merging does not deploy;
   a manual deploy is required for the gate to take effect in production.
 
+## 2026-12-22 — CLI harness attribution + on-chain registration preflight
+
+- `identity new --harness/--display-name` and `register --harness/--name` carry
+  attribution in the DID document sent to the Oracle; explicit flags override
+  stored values without rewriting them.
+- `register --onchain` refuses v2 subject identities explicitly (was silently
+  ignored) and names an unfunded guardian wallet (`UNFUNDED_GUARDIAN`) instead
+  of surfacing the node's raw "insufficient funds" error.
+- Entity updated: integrity-cli. Interface contract §4.1 notes the optional
+  `harness`/`name` document members.
+- Render blueprint declares `ATTESTER_PRIVATE_KEY` (`sync: false`) and the
+  Oracle-on-Render runbook explains that on-chain registration returns 503
+  without it.
+- `register` now mints an XNS handle when `--handle` is omitted: normalized
+  from `--name`/identity, checked via `integrity_sdk.xns`, numbered fallback
+  when taken. An explicit handle is never availability-checked.
+
+## 2026-12-22 — `integrity memory` accepts v1 key identities
+
+- `memory_cmd.read_subject` now reads the subject from a v1 `agent.did.json`
+  (`did`) as well as a v2 document (`subject`). The engine's `self` namespace is
+  derived from the principal's subject string, so a key DID is a valid subject.
+- Codes: the refusal for a document naming neither is `NO_SUBJECT` (was
+  `NOT_V2_SUBJECT`).
+- Verified end to end against the upgraded Cortex engine with the OpenCode
+  principal: add and search both resolved `self` to
+  `subject-95a28047d0237715256f3295ff643b8c`.
+## 2026-12-22 — `identity from-mnemonic` (one seed, two keys)
 ## 2026-12-22 — `integrity wallet inventory`
 
 - New `wallet inventory [--json]`: groups EVM keystores by their public
