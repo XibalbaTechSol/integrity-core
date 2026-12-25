@@ -4629,3 +4629,10 @@ integrity-core consumer wiring (this branch):
   `~/.integrity-cli/identity` store, lists password files by name only, and
   flags single-copy addresses. No password or key material is read.
 - Entity updated: integrity-cli.
+
+## 2026-12-24 — Validation defaults to the deployed Integrity Protocol
+
+- `AGENTS.md` and `docs/TESTING.md` now require deployed/cloud validation
+  first for Integrity Protocol live behavior. Localhost is reserved for
+  components with no deployed version, unavailable deployed hosts, or explicit
+  validation of undeployed local changes.
