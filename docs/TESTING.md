@@ -24,6 +24,13 @@ exercises real code against a real dependency (real anvil, real Postgres,
 real OPA server, real `bb prove`/`verify`), or it identifies an intentionally
 isolated test seam explicitly. Nothing pretends a stubbed dependency is real.
 
+**Validation target:** for live-stack or deployed-behavior validation, use the
+deployed/cloud version first. Package unit suites and explicitly undeployed
+local changes may run locally. Use localhost only when the component has no
+deployed/cloud version, the deployed host is unavailable, or the target is an
+undeployed change; state the target and fallback reason in the validation
+report. A localhost pass does not prove the deployed service behaves the same.
+
 ## Layer 1 — per-package unit/integration tests
 
 Run via `make test` from the repo root, or per-package directly. The dashboard

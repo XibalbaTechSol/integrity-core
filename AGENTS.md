@@ -46,6 +46,23 @@ build artifacts remain, no source. See `integrity-lab`'s cut-path manifest.
    - Append one entry to `docs/wiki/WIKI_LOG.md` (append-only).
    - Update `docs/wiki/WIKI_INDEX.md` if pages were added or removed.
 
+### Validation target: deployed first
+
+When validating anything associated with the Integrity Protocol, validate the
+deployed/cloud version first. A localhost result does not prove deployed
+behavior. Discover the current deployed URL from the service/deployment
+configuration; current known targets include Oracle
+<https://integrity-oracle.onrender.com> and BCC
+<https://bcc-middleware.onrender.com>. Unit and package suites still run
+locally, but live-stack and deployed-behavior validation defaults to the cloud
+deployment.
+
+Use localhost only when that project or component has no deployed/cloud
+version, the deployed host is unavailable, or the work is explicitly validating
+an undeployed local change. State which target was used and why any localhost
+fallback was necessary. Verify hostname and service identity, not merely a
+port or process name.
+
 ### What Jules is used for in this repo
 
 Jules dispatch is **not** wired into this repo's own CI anymore — `.github/workflows/ci.yml`
