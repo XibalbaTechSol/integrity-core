@@ -50,6 +50,16 @@ def test_domain_id_accepts_a_name_or_bytes32():
         ro.domain_id("0x1234")
 
 
+def test_fingerprint_from_did_is_the_resolve_did_suffix():
+    kp = Keypair.generate()
+    did = "did:integrity:" + fingerprint_for_pubkey(kp.public_bytes())
+    assert ro.fingerprint_from_did(did) == bytes.fromhex(fingerprint_for_pubkey(kp.public_bytes()))
+    with pytest.raises(ValueError):
+        ro.fingerprint_from_did("did:web:example.com")
+    with pytest.raises(ValueError):
+        ro.fingerprint_from_did("did:integrity:1234")
+
+
 class _Resp:
     def __init__(self, status: int, payload):
         self.status_code, self._payload = status, payload

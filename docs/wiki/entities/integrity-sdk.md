@@ -77,6 +77,7 @@ become a self-sovereign, on-chain, reputation-bearing participant.
 - [OPA refusals carry OPA's own compiler errors (2026-10-24)](#opa-refusals-carry-opa-s-own-compiler-errors-2026-10-24)
 - [Shared decision-contract vectors (B2 stage 4, 2026-10-11)](#shared-decision-contract-vectors-b2-stage-4-2026-10-11)
 - [Ontology hook projections (2026-12-14, opt-in extra)](#ontology-hook-projections-2026-12-14-opt-in-extra)
+- [Binding an actor to an existing record (2026-12-25)](#binding-an-actor-to-an-existing-record-2026-12-25)
 
 ## Dependency boundary
 
@@ -513,3 +514,20 @@ dependency-light core contract (`tests/unit/test_import_hygiene.py`) still passe
 rdflib/pyshacl absent from every core import. Tool→action-class defaults mirror (not
 replace) bcc_middleware's authoritative `intent_type` map; unlisted tools classify as
 `execute`. Verified: `tests/test_ontology.py`.
+
+## Binding an actor to an existing record (2026-12-25)
+
+`registration_onchain.bind_actor_to_existing_record` upgrades an existence-only
+`AgentRegistry` record in place: `register` is first-write-wins, so a plain
+`--onchain` record (`actor = 0`) could never gain a `SovereignAgent` by re-running
+registration — the rerun just synced and reported `already_registered`. The upgrade
+is guardian-only `setActor` with EIP-1271 actor consent (the guardian signs
+`bindActorDigest`; `SovereignAgent.isValidSignature` delegates to its controller), an
+optional preflighted `setDomain`, and no Oracle attestation round-trip. All refusals
+(not registered/retired, guardian mismatch, codeless/ungoverned actor, verifier owner
+mismatch, actor bound elsewhere, unjoinable domain, undeclared replace) are read-only
+preflights that raise `ValueError` before any transaction. `register_onchain` with
+`confined=True` on an actor-less record now takes this path (`outcome="actor_bound"`:
+deploy, bind, sync); `integrity handle`'s no-actor refusal points at the same command.
+Verified: `tests/test_registration_onchain_anvil.py` (upgrade, direct bind +
+idempotency, non-guardian/replace refusals) against the real Deploy.s.sol registry.

@@ -874,7 +874,9 @@ def register(
 
     With --onchain the record is also written to AgentRegistry (pubkey-keyed, existence-only
     unless --confined binds a SovereignAgent actor, which consents by calling register through
-    its own execute). Re-running --onchain on a registered DID sends nothing and just syncs.
+    its own execute). Re-running --onchain on a registered DID sends nothing and just syncs,
+    unless the record is existence-only and the rerun adds --confined --domain: that upgrades
+    it in place (deploy SovereignAgent, setDomain, guardian-only setActor bind, sync).
 
     Exit: 0 registered (and, with --onchain, written and synced), 1 refused (e.g. 409 handle
     taken, no AgentRegistry deployed), 2 bad flags, 3 Oracle or RPC unreachable or 5xx,
@@ -1292,7 +1294,9 @@ def _identity_did(rep: output.Reporter, identity_name: str) -> str:
 
 
 NO_BOUND_ACTOR = (
-    "no bound actor: on-chain handles need a confined agent (`integrity register --onchain --confined`)"
+    "no bound actor: on-chain handles need a confined agent "
+    "(`integrity register --onchain --confined --domain <domain>` upgrades an "
+    "existence-only record in place)"
 )
 ONCHAIN_ONLY = "on-chain only; pass --onchain"
 
