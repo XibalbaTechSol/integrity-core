@@ -77,6 +77,7 @@ become a self-sovereign, on-chain, reputation-bearing participant.
 - [OPA refusals carry OPA's own compiler errors (2026-10-24)](#opa-refusals-carry-opa-s-own-compiler-errors-2026-10-24)
 - [Shared decision-contract vectors (B2 stage 4, 2026-10-11)](#shared-decision-contract-vectors-b2-stage-4-2026-10-11)
 - [Ontology hook projections (2026-12-14, opt-in extra)](#ontology-hook-projections-2026-12-14-opt-in-extra)
+- [Binding an actor to an existing record (2026-12-25)](#binding-an-actor-to-an-existing-record-2026-12-25)
 
 ## Dependency boundary
 
