@@ -149,3 +149,67 @@ def test_a_revert_surfaces_with_its_decoded_name(setup, deployed_chain):
     assert ro.revert_name(e.value) == "DomainJoinNotAllowed"
     registry = chain._contract(w3, "AgentRegistry", address=deployed_chain["addresses"]["AgentRegistry"])
     assert registry.functions.resolveDID(did).call()[5] == 0
+
+
+def test_confined_rerun_upgrades_existence_only_record(setup, deployed_chain):
+    """A plain `--onchain` record upgraded by a confined rerun: deploy + setDomain +
+    setActor in place, and no attestation round-trip (the upgrade needs no attester)."""
+    w3, oracle, guardian, kp, did = setup
+    registry_address = deployed_chain["addresses"]["AgentRegistry"]
+    first = ro.register_onchain(w3, "http://oracle", did, kp, guardian, registry_address)
+    assert first.actor is None
+    oracle.calls.clear()
+
+    upgraded = ro.register_onchain(w3, "http://oracle", did, kp, guardian, registry_address,
+                                   confined=True, domain=GENERAL)
+
+    registry = chain._contract(w3, "AgentRegistry", address=registry_address)
+    rec = registry.functions.resolveDID(did).call()
+    assert upgraded.outcome == "actor_bound" and rec[2] == upgraded.actor and rec[3] == GENERAL
+    assert registry.functions.isRegisteredAgent(upgraded.actor).call()
+    assert upgraded.record["actor"] == upgraded.actor
+    assert [c.rsplit("/", 1)[-1] for c in oracle.calls] == ["offchain", "sync"]
+
+
+def test_bind_actor_to_existing_record_direct_and_idempotent(setup, deployed_chain, monkeypatch):
+    w3, _, guardian, kp, did = setup
+    registry_address = deployed_chain["addresses"]["AgentRegistry"]
+    ro.register_onchain(w3, "http://oracle", did, kp, guardian, registry_address)
+    actor = chain.deploy_sovereign_agent(w3, guardian, did, deployed_chain["chain_id"], registry_address)
+
+    binding = ro.bind_actor_to_existing_record(w3, did, guardian, actor, registry_address,
+                                               domain=GENERAL, oracle_url="http://oracle")
+    registry = chain._contract(w3, "AgentRegistry", address=registry_address)
+    assert binding.outcome == "actor_bound" and binding.tx and binding.domain_tx
+    assert registry.functions.isRegisteredAgent(actor).call()
+    assert registry.functions.resolveDID(did).call()[3] == GENERAL
+
+    def no_send(*_a, **_k):
+        raise AssertionError("an already-bound actor must not send a transaction")
+
+    monkeypatch.setattr(chain, "_send_signed", no_send)
+    again = ro.bind_actor_to_existing_record(w3, did, guardian, actor, registry_address,
+                                             domain=GENERAL, oracle_url="http://oracle")
+    assert again.outcome == "already_bound" and again.tx is None and again.domain_tx is None
+
+
+def test_bind_actor_refuses_non_guardian_and_undeclared_replace(setup, deployed_chain):
+    w3, _, guardian, kp, did = setup
+    registry_address = deployed_chain["addresses"]["AgentRegistry"]
+    ro.register_onchain(w3, "http://oracle", did, kp, guardian, registry_address)
+    actor = chain.deploy_sovereign_agent(w3, guardian, did, deployed_chain["chain_id"], registry_address)
+
+    with pytest.raises(ValueError, match="does not own"):
+        ro.bind_actor_to_existing_record(w3, did, Account.create(), actor, registry_address)
+
+    ro.bind_actor_to_existing_record(w3, did, guardian, actor, registry_address, domain=GENERAL)
+    other = chain.deploy_sovereign_agent(w3, guardian, did, deployed_chain["chain_id"], registry_address)
+    with pytest.raises(ValueError, match="already bound"):
+        ro.bind_actor_to_existing_record(w3, did, guardian, other, registry_address)
+
+    rebound = ro.bind_actor_to_existing_record(w3, did, guardian, other, registry_address,
+                                               domain=GENERAL, replace=True)
+    registry = chain._contract(w3, "AgentRegistry", address=registry_address)
+    assert rebound.outcome == "actor_bound"
+    assert registry.functions.resolveDID(did).call()[2] == other
+    assert registry.functions.isRegisteredAgent(other).call()

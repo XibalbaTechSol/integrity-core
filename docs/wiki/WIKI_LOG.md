@@ -4636,3 +4636,14 @@ integrity-core consumer wiring (this branch):
   first for Integrity Protocol live behavior. Localhost is reserved for
   components with no deployed version, unavailable deployed hosts, or explicit
   validation of undeployed local changes.
+
+## 2026-12-25 — Bind an actor to an existing AgentRegistry record
+
+- New `registration_onchain.bind_actor_to_existing_record`: guardian-only
+  `setActor` (+ optional preflighted `setDomain`) upgrades an existence-only
+  record in place — no attestation round-trip, idempotent when already bound,
+  replace requires an explicit flag, and every refusal is a read-only preflight.
+- `register_onchain --confined` reruns on an actor-less record now upgrade it
+  (`outcome="actor_bound"`) instead of only syncing; CLI help and the `handle`
+  no-actor refusal say so.
+- Entity updated: integrity-sdk.
