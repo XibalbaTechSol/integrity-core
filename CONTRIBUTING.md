@@ -26,6 +26,22 @@ Issues labeled `good first issue` are intentionally bounded. Ask questions in th
 7. Respond to review evidence; do not weaken tests or disable checks to obtain a green result.
 ```
 
+## Standard commands
+
+All repos in this ecosystem share one command contract (implemented in this
+repo's `Makefile`):
+
+| Command | Purpose |
+|---|---|
+| `make setup` | Install every package's dependencies |
+| `make test` | Run all five package suites (contracts, oracle, sdk, cli, bcc) |
+| `make lint` | Documentation lint (wiki linter + TOC check); no repo-wide code linter is configured |
+| `make check` | CI-equivalent local gate (`make test` + `make lint`) |
+| `make help` | List targets |
+
+Repo extras: `make chain` (local anvil + genesis), `make up` / `make up-local`
+(docker-compose stacks), `make check-deploy` (running-stack freshness).
+
 ## Commits and pull requests
 
 Use Conventional Commit-style subjects when practical: `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `ci:`, or `chore:`. Keep commits and pull requests focused. A pull request should explain the problem, the approach, validation performed, risks, and rollback or follow-up gaps.

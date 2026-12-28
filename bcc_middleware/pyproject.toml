@@ -7,6 +7,7 @@ name = "bcc-middleware"
 version = "3.0.0"
 description = "Behavioral Commitment Chain (BCC) pre-execution policy gating middleware"
 requires-python = ">=3.12"
+license = { text = "MIT" }
 dependencies = [
     "fastapi>=0.115.0",
     "uvicorn[standard]>=0.32.0",
