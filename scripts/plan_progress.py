@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print per-section progress for docs/EXECUTION_PLAN.md from its task-list checkboxes.
+"""Print per-section progress for docs/ecosystem/INTEGRITY_ECOSYSTEM_PLAN.md from its task-list checkboxes.
 
 The plan tracks work as GitHub task-list items (`- [ ]` open, `- [x]` done,
 also `1. [ ]` in ordered lists). Counting them here, instead of keeping totals
@@ -8,7 +8,7 @@ themselves. Sections are the plan's `#` phases and `##` steps/gates; a
 section with no checkboxes is omitted.
 
 Usage:
-    python3 scripts/plan_progress.py [path/to/EXECUTION_PLAN.md]
+    python3 scripts/plan_progress.py [path/to/INTEGRITY_ECOSYSTEM_PLAN.md]
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import re
 import sys
 from pathlib import Path
 
-DEFAULT_PLAN = Path(__file__).resolve().parents[1] / "docs" / "EXECUTION_PLAN.md"
+DEFAULT_PLAN = Path(__file__).resolve().parents[1] / "docs" / "ecosystem" / "INTEGRITY_ECOSYSTEM_PLAN.md"
 
 # A task item: optional indent, a bullet or ordered-list marker, then [ ] or [x].
 TASK = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+\[([ xX])\]\s")
@@ -51,6 +51,9 @@ def main(argv: list[str]) -> int:
     rows = progress(path.read_text(encoding="utf-8"))
     done = sum(row[2] for row in rows)
     total = sum(row[3] for row in rows)
+    if total == 0:
+        print(f"No task-list checkboxes in {path}; nothing to count.")
+        return 0
     width = max(len(row[1]) for row in rows) + 2
     for level, name, section_done, section_total in rows:
         mark = "✔" if section_done == section_total else " "

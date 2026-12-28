@@ -22,3 +22,21 @@ Retention is pack- and tenant-scoped. Purge removes content and required decrypt
 ## Provider and key handling
 
 Remote provider keys remain host-managed and never enter browser-visible settings or trace payloads. Non-loopback provider endpoints require HTTPS. Device signing keys, agent identity keys, HMAC keys, and encryption keys have separate scopes and rotation/revocation procedures.
+
+## Data classes
+
+| Class | Examples | Default boundary |
+|---|---|---|
+| Identity | DID document, public keys, device binding | Public identity material; private keys stay outside harness roots |
+| Policy | Signed pack metadata, rules, pack hash, version | Customer/operator control plane |
+| Decision evidence | Decision, reason code, sequence, receipt references, hashes | Signed and locally verifiable; identifiers may be HMAC-protected |
+| Provenance metadata | Event IDs, timestamps, content commitments, receipt references | Append-only; no customer content by implication |
+| Customer content | Prompts, tool arguments, file contents, model output, PHI | Customer boundary; not exported by default |
+| Derived data | FTS indexes, blobs, embeddings, cached projections | Purgeable within the declared retention boundary |
+| External evidence | Anchor roots, checkpoints, Oracle/AIS results | Availability enhancement; never the only local enforcement path |
+
+## Evidence semantics
+
+An anchor root proves a commitment, not recovery of the records or content behind it.
+Claims about live Oracle, BCC, public-chain, vendor, or production-PHI behavior require
+the corresponding runtime evidence; source-level support alone is not deployment proof.

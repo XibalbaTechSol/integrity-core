@@ -1,6 +1,6 @@
 # Single source for document authority and current-version pointers.
 # Consumers may render this metadata, but must not promote archived documents.
-updated: 2026-11-20
+updated: 2026-12-28
 
 normative:
   path: docs/SPEC.md
@@ -34,6 +34,11 @@ ecosystem:
 
 data:
   path: docs/ecosystem/DATA.md
+  status: current
+  authority: architecture
+
+status:
+  path: docs/ecosystem/STATUS.md
   status: current
   authority: architecture
 

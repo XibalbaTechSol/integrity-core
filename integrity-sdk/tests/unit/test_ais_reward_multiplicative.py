@@ -6,7 +6,7 @@ Scaling the whole payoff by AIS removes that: a low-integrity path keeps only a
 fraction of whatever it earned.
 
 The vectors in spec/ais-api/v1/reward-vectors.json are shared with the Rust scorer
-and with xibalba-cortex; their expected values were computed independently of all
+and with super-cortex; their expected values were computed independently of all
 three implementations.
 """
 

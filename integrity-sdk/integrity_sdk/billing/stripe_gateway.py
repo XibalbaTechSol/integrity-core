@@ -1,6 +1,6 @@
 """Stripe's REST API, product-neutral. Fixed HTTPS origin, bounded requests, no card data, no raw errors.
 
-Lifted from xibalba-cortex `managed/stripe_gateway.py` (Shield plans & metering design, xibalba-shield
+Lifted from super-cortex `managed/stripe_gateway.py` (Shield plans & metering design, xibalba-shield
 docs/superpowers/specs/2026-11-12-shield-plans-metering-design.md §4.2) so Shield and Cortex share one
 gateway. Cortex keeps its own copy until a separate Cortex PR switches over (that merge deploys its pilot).
 

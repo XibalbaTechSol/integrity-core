@@ -18,7 +18,7 @@ services:
   cortex:
     build:
       context: ..
-      dockerfile: xibalba-cortex/Dockerfile
+      dockerfile: super-cortex/Dockerfile
     environment:
       XIBALBA_CORTEX_HOME: /data/cortex
     volumes:

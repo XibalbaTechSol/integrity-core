@@ -11,13 +11,13 @@
 deployment/audit of promoted contracts, SDK unpublished
 **Updated:** 2026-09-05
 **Target:** A stable, versioned protocol backbone that `xibalba-shield` and
-`xibalba-cortex` can build SaaS products on top of
+`super-cortex` can build SaaS products on top of
 
 ## 1. Executive decision
 
 `integrity-core` is **not itself a SaaS product** — it is the backbone protocol
 (identity, on-chain reputation, BCC intent commitments, ZK proving, Oracle scoring, the
-Python SDK/CLI, and the dashboard) that `xibalba-shield` and `xibalba-cortex` consume as
+Python SDK/CLI, and the dashboard) that `xibalba-shield` and `super-cortex` consume as
 external, one-way dependents. Its production-readiness bar is therefore different from
 theirs: this repo needs a **stable, versioned, independently trustworthy backbone**, not
 a billable product surface. See §5, "Backbone contract," for what Core specifically owes
@@ -37,7 +37,7 @@ Two honest facts anchor this plan: (1) the promoted production kernel
 Halmos properties on a subset of its configuration space**, and was **archived on 2026-11-16**
 (`archive/2026-11/kernel-phase1/README.md`) — gate B below is closed as archived, not as built; (2) `integrity-sdk` is
 version `0.1.0`, `Development Status :: 3 - Alpha`, and has never been published — every
-current consumer, including `xibalba-cortex`, depends on it via a local filesystem path
+current consumer, including `super-cortex`, depends on it via a local filesystem path
 to a sibling checkout.
 
 Production readiness is an evidence threshold. A feature is not complete because code
@@ -65,7 +65,7 @@ exists, a Foundry test passes, or a testnet transaction was submitted once.
 Exit requires all of the following:
 
 - `integrity-sdk` published as a real, version-pinned installable package (closes the
-  hard blocker in both `xibalba-cortex`'s and any future `xibalba-shield` SDK-facing
+  hard blocker in both `super-cortex`'s and any future `xibalba-shield` SDK-facing
   production plan).
 - A documented semver/deprecation policy for the SDK and CLI, covering the fact that
   they are independent reimplementations kept in sync only by cross-package round-trip
@@ -412,11 +412,11 @@ to the rest of the register.
 ## 5. Backbone contract — what Core owes Shield and Cortex
 
 This section exists because Core is infrastructure for two downstream SaaS products,
-not a SaaS product itself. Neither `xibalba-shield` nor `xibalba-cortex` can finalize
+not a SaaS product itself. Neither `xibalba-shield` nor `super-cortex` can finalize
 their own production timelines without these commitments from Core:
 
 1. **A published, version-pinned `integrity-sdk` release.** Today it is 0.1.0/alpha,
-   consumed only via local path. Both `xibalba-cortex`'s own production plan (Gate 2,
+   consumed only via local path. Both `super-cortex`'s own production plan (Gate 2,
    "Standalone deployability") and any future Shield SDK dependency are blocked on
    this. This is the single highest-leverage item in this entire document for
    unblocking the other two repos.
@@ -426,7 +426,7 @@ their own production timelines without these commitments from Core:
    guarantee today about what changes underneath it between versions.
 3. **Change-visibility for downstream consumers.** A real precedent already exists for
    this failing silently: a stale, non-editable `integrity-sdk` install in
-   `xibalba-cortex`'s own venv would have broken on the `chain_id`/`verifying_contract`
+   `super-cortex`'s own venv would have broken on the `chain_id`/`verifying_contract`
    signature change had it not been caught opportunistically. A publish/changelog
    process must close this class of gap, not rely on opportunistic discovery.
 4. **Oracle multi-tenant auth and a stated uptime commitment**, once either downstream
@@ -490,7 +490,7 @@ scoring by runtime.
 
 ### Gate 7 — Downstream unblocking
 
-Pass when both `xibalba-shield` and `xibalba-cortex` confirm their own SDK-dependent
+Pass when both `xibalba-shield` and `super-cortex` confirm their own SDK-dependent
 production gates (Cortex's own Gate 2, "Standalone deployability") are unblocked by
 Gates 2-3 above.
 

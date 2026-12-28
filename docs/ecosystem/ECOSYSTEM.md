@@ -1,7 +1,7 @@
 # Xibalba Ecosystem Authority
 
 **Status:** Current Architecture & Authority Specification  
-**Authority:** Product relationships and operational boundaries across the four active repositories.  
+**Authority:** Product relationships and operational boundaries across the five active repositories.  
 **Related Documents:**
 - [`INTEGRITY_ECOSYSTEM_PLAN.md`](INTEGRITY_ECOSYSTEM_PLAN.md) — Implementation sequencing and phase gates
 - [`DATA.md`](DATA.md) — Data retention, purge, and evidence boundaries
@@ -24,14 +24,19 @@
 
 3. **`xibalba-shield` (Cryptographic Topology & Response Governance):**
    - Enforces topological boundary gating, ensuring zero probability of reaching unauthorized states.
-   - Provides vendor-neutral EDR response governance (CrowdStrike, Defender, SentinelOne) and agent execution gating (MCP, SOAR).
+   - Provides EDR response governance through one vendor connector (CrowdStrike; not yet exercised against a live Falcon tenant) plus a labeled simulated provider, and agent execution gating (MCP, SOAR).
    - *"The EDR detects and acts; Shield proves who authorized it."*
-   - Produces signed, tamper-evident action receipts and HIPAA compliance assurance.
+   - Produces signed, tamper-evident action receipts and audit evidence (Shield is not a HIPAA product by itself).
 
 4. **`integrity-console` (The Universal Verifiable Operator Window):**
    - Independent operator presentation and account layer.
    - Renders live graph navigation trajectories, multi-agent DID verification tiers, AIS distributions, and real-time response approval queues.
    - Holds no protocol authority; verifies all state cryptographically against `integrity-core`.
+
+5. **`pca-os` (Personal Care Agency OS, "Nurse Rachel"):**
+   - Downstream agency product for licensed personal care agencies: EVV, EHR, CRM, and care operations.
+   - Consumes the SDK, Shield gating/evidence, and Cortex memory; mirrors BCC commitments into Super-Cortex.
+   - Holds no protocol authority; AIS and anchoring remain with `integrity-core`.
 
 ---
 

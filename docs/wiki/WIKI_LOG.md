@@ -4647,3 +4647,17 @@ integrity-core consumer wiring (this branch):
   (`outcome="actor_bound"`) instead of only syncing; CLI help and the `handle`
   no-actor refusal say so.
 - Entity updated: integrity-sdk.
+
+## 2026-12-28 — Ecosystem documentation authority consolidation
+
+- `docs/ecosystem/` is now the single home for cross-product authority:
+  root `ECOSYSTEM.md`, `STATUS.md`, and `DATA.md` are compatibility redirects
+  to `docs/ecosystem/ECOSYSTEM.md`, `docs/ecosystem/STATUS.md`, and
+  `docs/ecosystem/DATA.md` (data-classes table folded in). `STATUS.md` gained
+  a `DOCUMENT_STATUS.yaml` entry; its unregenerable checkbox-progress claim
+  was replaced (the plan is prose-gated), and `scripts/plan_progress.py` now
+  defaults to the ecosystem plan and reports zero instead of crashing.
+- `pca-os` joined the ecosystem topology as the downstream agency product.
+- Retired name `xibalba-cortex` replaced with `super-cortex` in current-tense
+  docs, deploy config, and SDK comments (archive/releases untouched).
+- Entity pages unchanged; `docs/wiki/index.md` authority pointer corrected.
