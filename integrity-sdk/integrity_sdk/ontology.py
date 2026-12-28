@@ -47,7 +47,7 @@ class AgentRegistrationInvalid(ValueError):
 
 
 class Erc8004BindingInvalid(ValueError):
-    """An ERC-8004 passport binding does not match the v0.7 ``erc8004-binding`` shape."""
+    """An ERC-8004 passport binding does not match the v0.8 ``erc8004-binding`` shape."""
 
     def __init__(self, result: Any):
         self.result = result
@@ -59,109 +59,72 @@ class Erc8004BindingInvalid(ValueError):
         return {"conforms": False, "reasons": self.reasons}
 
 
-#: Mapping of Oracle/API binding state aliases onto v0.7 ``xb:BindingState`` individuals.
-_BINDING_STATE_MAP: dict[str, str] = {
-    "verified": "BindingVerified",
-    "bindingverified": "BindingVerified",
-    "pending": "BindingPending",
-    "stale": "BindingPending",
-    "bindingpending": "BindingPending",
-    "revoked": "BindingRevoked",
-    "transfer_conflict": "BindingRevoked",
-    "transferconflict": "BindingRevoked",
-    "bindingrevoked": "BindingRevoked",
+#: Legacy Oracle/API binding-state aliases that the canonical adapter does
+#: not name. Everything else (verified/pending/revoked, Binding*) is passed
+#: through to ``erc8004_to_graph``, which owns the canonical mapping.
+_BINDING_STATE_ALIASES: dict[str, str] = {
+    "stale": "pending",
+    "transfer_conflict": "revoked",
+    "transferconflict": "revoked",
+}
+
+#: Legacy field names used by Oracle/API payloads, mapped onto the field
+#: names the canonical ``erc8004_to_graph`` adapter reads.
+_BINDING_FIELD_ALIASES: dict[str, str] = {
+    "identity_registry_address": "registry",
+    "registry_address": "registry",
+    "agent_token_id": "token_id",
+    "binding_status": "binding_state",
+    "nft_owner_address": "nft_owner",
+    "agent_wallet_address": "agent_wallet",
+    "owner": "nft_owner",
+    "wallet": "agent_wallet",
+    "agent_uri": "registration_uri",
 }
 
 
 def erc8004_binding_graph(binding: Any, *, subject_did: str) -> "Graph":
-    """Project an ERC-8004 passport record onto the v0.7 ``erc8004-binding`` vocabulary.
+    """Project an ERC-8004 passport record onto the v0.8 ``erc8004-binding`` vocabulary.
 
-    An ERC-8004 passport is an ``xb:Erc8004Identity`` credential bound to one
-    durable ``xb:Subject`` — never the subject itself and never a fleet key.
+    Delegates to the canonical ``xibalba_ontology.adapters.erc8004_to_graph``
+    (the passport is an ``xb:Erc8004Identity``/``xb:Identity`` credential bound
+    by ``hasSubject`` to the durable subject -- an ``xb:Agent`` IS its
+    ``xb:Subject``, so a DID subject is linked as the agent node itself).
+    Legacy Oracle/API field/state aliases are normalised first so existing
+    callers keep working; no local triple-building remains.
     """
     from collections.abc import Mapping
-    import hashlib
-    from rdflib import Graph, Literal
-    from rdflib.namespace import RDF, XSD
 
     if not isinstance(binding, Mapping):
         raise TypeError(f"ERC-8004 binding must be a mapping, got {type(binding).__name__}")
 
-    _, _, _, XB = _require_registration_ontology()
-    from xibalba_ontology.namespaces import XBI, bind_all
+    try:
+        from xibalba_ontology.adapters import erc8004_to_graph
+    except ImportError as exc:
+        raise ImportError(
+            "ERC-8004 binding validation requires xibalba-ontology: "
+            "pip install 'integrity-sdk[ontology]'"
+        ) from exc
 
-    graph = Graph()
-    bind_all(graph)
-
-    subj_key = hashlib.sha256(str(subject_did).strip().encode("utf-8")).hexdigest()[:16]
-    subject_node = XBI[f"subject/{subj_key}"]
-    graph.add((subject_node, RDF.type, XB.Subject))
-
-    registry = str(
-        binding.get("registry")
-        or binding.get("identity_registry_address")
-        or binding.get("registry_address")
-        or ""
-    ).strip()
-    chain_id = binding.get("chain_id")
-    token_id = binding.get("token_id")
-    if token_id is None:
-        token_id = binding.get("agent_token_id")
-
-    ident_seed = f"{registry.lower()}:{chain_id}:{token_id}:{subject_did}"
-    ident_key = hashlib.sha256(ident_seed.encode("utf-8")).hexdigest()[:16]
-    ident_node = XBI[f"erc8004/{ident_key}"]
-    graph.add((ident_node, RDF.type, XB.Erc8004Identity))
-    graph.add((ident_node, XB.hasSubject, subject_node))
-
-    if registry:
-        graph.add((ident_node, XB.erc8004Registry, Literal(registry, datatype=XSD.string)))
-    if chain_id is not None and str(chain_id).strip() != "":
-        try:
-            graph.add((ident_node, XB.chainId, Literal(int(chain_id), datatype=XSD.nonNegativeInteger)))
-        except (TypeError, ValueError):
-            graph.add((ident_node, XB.chainId, Literal(str(chain_id), datatype=XSD.string)))
-    if token_id is not None and str(token_id).strip() != "":
-        try:
-            graph.add((ident_node, XB.erc8004TokenId, Literal(int(token_id), datatype=XSD.nonNegativeInteger)))
-        except (TypeError, ValueError):
-            graph.add((ident_node, XB.erc8004TokenId, Literal(str(token_id), datatype=XSD.string)))
-
-    raw_state = str(binding.get("binding_state") or binding.get("binding_status") or "").strip().lower()
-    state_name = _BINDING_STATE_MAP.get(raw_state)
-    if state_name:
-        state_node = XB[state_name]
-        graph.add((state_node, RDF.type, XB.BindingState))
-        graph.add((ident_node, XB.bindingState, state_node))
-
-    reg_uri = binding.get("registration_uri") or binding.get("agent_uri")
-    if reg_uri:
-        graph.add((ident_node, XB.registrationUri, Literal(str(reg_uri).strip(), datatype=XSD.string)))
-
-    reg_sha = binding.get("registration_sha256")
-    if reg_sha:
-        graph.add((ident_node, XB.registrationSha256, Literal(str(reg_sha).strip(), datatype=XSD.string)))
-
-    nft_owner = binding.get("nft_owner") or binding.get("nft_owner_address") or binding.get("owner")
-    if nft_owner:
-        graph.add((ident_node, XB.nftOwner, Literal(str(nft_owner).strip(), datatype=XSD.string)))
-
-    agent_wallet = binding.get("agent_wallet") or binding.get("agent_wallet_address")
-    if agent_wallet:
-        graph.add((ident_node, XB.agentWallet, Literal(str(agent_wallet).strip(), datatype=XSD.string)))
-
-    verified_at = binding.get("verified_at")
-    if verified_at:
-        stamp = verified_at.isoformat() if isinstance(verified_at, datetime) else str(verified_at).strip()
-        graph.add((ident_node, XB.verifiedAt, Literal(stamp, datatype=XSD.dateTime)))
-
-    return graph
+    normalized: dict[str, Any] = dict(binding)
+    for legacy, canonical in _BINDING_FIELD_ALIASES.items():
+        if legacy in normalized and canonical not in normalized:
+            normalized[canonical] = normalized.pop(legacy)
+        elif legacy in normalized:
+            normalized.pop(legacy, None)
+    for state_key in ("binding_state", "binding_status", "state"):
+        raw = normalized.get(state_key)
+        if isinstance(raw, str):
+            normalized[state_key] = _BINDING_STATE_ALIASES.get(
+                raw.strip().lower(), raw.strip()
+            )
+    return erc8004_to_graph(normalized, subject_did=subject_did)
 
 
 def validate_erc8004_binding(
     binding: Any, *, subject_did: str, raise_on_fail: bool = False
 ) -> Any:
-    """Validate one ERC-8004 passport binding against the v0.7 ``erc8004-binding`` shape."""
+    """Validate one ERC-8004 passport binding against the v0.8 ``erc8004-binding`` shape."""
     xo, _, _, _ = _require_registration_ontology()
     graph = erc8004_binding_graph(binding, subject_did=subject_did)
     result = xo.validate(graph, "erc8004-binding", inference="none")
@@ -198,15 +161,24 @@ def _require_registration_ontology():
 def agent_registration_graph(agent: Any, *, tenant: Any = None) -> "Graph":
     """Project a registration payload onto the shared ``xb:Agent`` vocabulary.
 
-    ``tenant`` is the organizational boundary the agent registers into (for
-    example ``jacob-v-universe-org``). It is typed explicitly as ``xb:Tenant``
-    so the shape's ``sh:class`` check does not depend on inference alone.
+    v0.8: the agent-registration shape requires exactly one ``currentDid`` +
+    display name and asserts NO tenant edge (``xb:did``/``xb:withinTenant``
+    were removed). Tenancy is carried only by an ``xb:FleetMembership``
+    (``memberOf`` + ``RegistrationStateRegistered``), emitted via the
+    canonical ``membership_to_graph`` when ``tenant`` is given. The
+    ``tenant=`` kwarg of ``agent_to_graph`` is accepted by the adapter but
+    ignored, so it is not relied on for any tenant triple.
     """
     from rdflib.namespace import RDF
 
     _, agent_to_graph, tenant_uri, XB = _require_registration_ontology()
     graph = agent_to_graph(agent, tenant=tenant)
     if tenant is not None:
+        from xibalba_ontology.adapters import membership_to_graph
+
+        membership = membership_to_graph([agent], tenant=tenant, surface="local")
+        for triple in membership:
+            graph.add(triple)
         graph.add((tenant_uri(tenant), RDF.type, XB.Tenant))
     return graph
 

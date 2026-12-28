@@ -1,9 +1,10 @@
-"""Agent-registration ontology gate (ontology v0.7).
+"""Agent-registration ontology gate (ontology v0.8).
 
 Projects a registration payload with
 ``xibalba_ontology.adapters.agent_to_graph`` and validates the
-``agent-registration`` SHACL shape: one canonical DID, one display name, and
-exactly one tenant per agent.
+``agent-registration`` SHACL shape: one canonical ``currentDid``, one
+display name. Tenancy is not an agent edge in v0.8: when a tenant is known
+the SDK projection also emits the canonical ``xb:FleetMembership``.
 
 The ontology package is an optional runtime dependency. When it is not
 installed this gate logs and steps aside rather than making every registration
@@ -78,8 +79,7 @@ def validate_agent_registration(
     """Validate a registration payload, raising ``BadRequestError`` on failure.
 
     No tenant means there is nothing to scope the registration to, so the gate
-    is skipped (the shape requires exactly one tenant and the Oracle must not
-    invent one). ``ImportError`` from a deployment without the optional
+    is skipped (the Oracle must not invent a tenant/FleetMembership). ``ImportError`` from a deployment without the optional
     ontology package is logged and skipped, never surfaced as a crash.
     """
     if tenant_id is None:
@@ -112,7 +112,7 @@ def validate_erc8004_binding(
     subject_did: str,
     binding: dict[str, Any],
 ) -> None:
-    """Validate an ERC-8004 binding against the v0.7 ``erc8004-binding`` shape."""
+    """Validate an ERC-8004 binding against the v0.8 ``erc8004-binding`` shape."""
     try:
         from integrity_sdk import ontology as sdk_ontology
     except ImportError as exc:  # pragma: no cover - module always importable

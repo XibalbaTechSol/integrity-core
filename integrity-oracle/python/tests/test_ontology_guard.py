@@ -39,7 +39,7 @@ def test_valid_registration_passes_the_shape():
 
 
 def test_registration_without_tenant_is_skipped_not_rejected():
-    # The shape needs a tenant; the Oracle must not invent one.
+    # No tenant: the Oracle gate skips rather than inventing a FleetMembership.
     validate_agent_registration(did=DID, display_name="hermes", tenant_id=None)
 
 

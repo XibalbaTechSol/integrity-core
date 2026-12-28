@@ -4681,3 +4681,14 @@ integrity-core consumer wiring (this branch):
   package (modules, subject/identity/principal/instance model, guardrail
   stack, domain modules, v0.8.0 pinning). Linked from README's new
   Ontology section; index + TOC synced.
+
+## 2026-12-28 — Ontology v0.8.0 migration (integrity-core consumers)
+
+- Pinned `xibalba-ontology` to `v0.8.0` in integrity-sdk, bcc_middleware,
+  and integrity-oracle/python (uv locks refreshed; integrity-cli lock
+  refreshed transitively). `scripts/check_pins.py` OK.
+- `integrity_sdk.ontology.erc8004_binding_graph` delegates to canonical
+  `erc8004_to_graph`; `agent_registration_graph` carries tenancy only via
+  `xb:FleetMembership`. BCC gate test snapshot migrated to `currentDid` /
+  `DidClassKey` / `RegistrationStateRegistered`.
+- Entity updated: integrity-sdk.
