@@ -1221,6 +1221,7 @@ async def anchor_receipt_epochs() -> dict:
             "details": sweep.details}
 
 
+@app.get("/healthz", response_model=HealthResponse)
 @app.get("/health", response_model=HealthResponse)
 async def health() -> HealthResponse:
     opa_ok = await opa_client.is_reachable(default_settings)

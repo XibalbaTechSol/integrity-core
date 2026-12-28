@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "integrity-sdk"
-version = "0.1.0"
+version = "0.2.0"
 description = "Integrity Protocol SDK: DID identity, BCC intent commitments, signed policy packs and receipts, OPA-gated execution, and TEE attestation verification for AI agents."
 readme = "README.md"
 requires-python = ">=3.12"
