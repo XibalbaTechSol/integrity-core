@@ -2,6 +2,19 @@
 
 [![CI](https://github.com/XibalbaTechSol/integrity-core/actions/workflows/ci.yml/badge.svg)](https://github.com/XibalbaTechSol/integrity-core/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+## Abstract
+
+Integrity Core is the trust-substrate monorepo for the Integrity Protocol
+ecosystem: Solidity primitives (identity/registration, trust and reputation,
+healthcare vertical), the canonical Rust oracle (deterministic AIS scoring),
+BCC pre-execution policy-gating middleware, and the Python SDK/CLI — built so
+autonomous agents carry verifiable identity, commit to behavioral policies
+before acting, and accumulate a deterministic integrity score. Downstream
+products (Super-Cortex memory, Shield endpoint gating, Integrity Console,
+PCA OS) consume Core through its SDK, ABIs, and APIs. Core is infrastructure,
+not a SaaS product, and local operation must not depend on any single hosted
+service being available.
+
 > **The Physics Engine of the Machine Economy**
 
 Autonomous AI agents have become economic principals: they control capital, negotiate contracts, query sensitive records, and execute irreversible real-world actions without a human in the loop. The conventional AI industry treats safety and compliance as external "guardrails"—software shims placed around generative models. 
@@ -110,9 +123,53 @@ integrity-core/
 
 ## Implementation status
 
-**Current state (as of 2026-08-20).** This is a strong testnet prototype, not production-ready. For exact implementation status of each v1 requirement, see [docs/SPEC.md](docs/SPEC.md) §13 (Status tags). The testnet Base Sepolia deployment has all identity, reputation, and HIPAA/healthcare primitives live; the gateway middleware is tested locally; the dashboard is integrated against live chain and oracle reads/writes.
+**Current state.** This is a testnet-stage substrate, not production-ready. The living phase/gate record is [docs/ecosystem/STATUS.md](docs/ecosystem/STATUS.md); per-requirement status tags are in [docs/SPEC.md](docs/SPEC.md) §13. Base Sepolia carries the genesis identity/reputation/healthcare primitives; operator surfaces live in `integrity-console`.
 
 **Honest gaps.** All six protocol roles (arbitrator, disputer, funder, governance, oracle, resolver) are currently a single operator EOA — appropriate for a testnet, not for any deployment where trust has economic value. The Base Sepolia ZK verifier holds older placeholder bytecode and does not verify real proofs yet (fixed and tested locally; deployment pending). `SovereignAgent`/`StateAnchor` are per-agent and non-upgradeable, so the upgrade-path strategy must be decided before the first mainnet agent exists. See [PRODUCTION_GAPS.md](PRODUCTION_GAPS.md) for the complete list, and [ADR-0002](docs/adr/ADR-0002-mainnet-readiness.md) for the current deployment boundary.
+
+## Features
+
+### Implemented (complete)
+
+- **Identity & registration:** `did:integrity` DIDs, ERC-8004 `AgentRegistry`
+  passports, wallet custody via `IntegrityHook` + Safe session keys ($I_1$).
+- **AIS scoring:** canonical Rust Oracle/scoring-core computes the
+  multiplicative Autonomous Integrity Score; local compliance-only scorer in
+  the SDK (`integrity_sdk.core.ais_local`) for oracle-free operation.
+- **BCC gating & receipts:** signed-pack loading (atomic, reload-as-receipt),
+  pre-execution policy evaluation, signed/chained decision receipts, shared
+  decision-contract vectors run in Shield and Core CI.
+- **Evidence machinery:** DecisionTrace + Jev foundation, queued-receipt
+  anchoring, closed-epoch anchors (off by default), `integrity verify`.
+- **SDK seams (Phase A6):** identity, registration, pack pinning, receipt
+  queueing, offline verification, entitlements, aggregate-only usage/audit.
+- **Developer hooks:** `integrity hooks install` for Claude Code
+  (`--gate bcc` working path; `--gate shield` enforces while the Shield gate
+  daemon runs, otherwise fails open with a warning — see STATUS).
+- **CI:** contracts (Foundry), oracle (Rust), SDK, CLI, BCC (pytest + OPA),
+  and documentation checks.
+
+### In progress
+
+- **Oracle Python parity:** the Python port is not yet route/behavior-identical
+  to the canonical Rust oracle and is not deployed; divergences resolve to Rust.
+- **Evidence anchor broadcast (B4):** approved script passed an Anvil dry run;
+  no live transaction sent — a rotated testnet-only signer is required first.
+- **Telemetry policy (B5):** `regulated` default and `hipaa` edge-derived
+  signals remain open.
+- **Phase C:** kernel mediation, accounts/registration, verified memory,
+  testnet cutover, and remaining production trust gates.
+
+### Planned
+
+- [ ] B0 SaaS productization (tenancy, roles, device enrollment, retention) — not started.
+- [ ] B6 pilot packaging end-to-end synthetic-data run — not started.
+- [ ] B7 revenue-facing exports (Vanta, OCSF) — not started.
+- [ ] Mainnet readiness gates (`docs/adr/ADR-0002-mainnet-readiness.md`).
+- [ ] ZK proving revisited — verifier interfaces only today; the testnet
+  verifier placeholder does not verify real proofs.
+
+Full phase/gate evidence: [docs/ecosystem/STATUS.md](docs/ecosystem/STATUS.md).
 
 ## Packages and deliverables
 
@@ -120,12 +177,12 @@ This single repository contains six independently-versioned packages that form t
 
 | Package | Role | Status |
 |---|---|---|
-| `contracts/` | On-chain primitives: identity, registration (`AgentRegistry`), trust and reputation, HIPAA/healthcare vertical | 381 tests (CI run 43868689021, `afe3da79`); Base Sepolia genesis deployed |
-| `integrity-zkp/` | Real Noir/Barretenberg ZK circuit for intent binding and reputation boost | Real pipeline working locally; Base Sepolia verifier holds placeholder bytecode |
-| `integrity-oracle/` | Telemetry ingestion, deterministic AIS computation, on-chain reads, markets/leaderboard/governance APIs | 120 Python async tests (100% parity across Phases 1-4) + 80 Rust lib tests; single-operator oracle |
-| `integrity-sdk/` | Agent library: identity, wallet, registration, telemetry, BCC, markets | 259 tests locally |
-| `integrity-cli/` | Developer CLI: standalone identity/wallet/registration reimplementation (not a wrapper around SDK) | 57 tests locally |
-| `bcc_middleware/` | Pre-execution policy gate, HIPAA BAA check, Merkle anchoring | 91 pytest + 28 OPA policy tests locally |
+| `contracts/` | On-chain primitives: identity, registration (`AgentRegistry`), trust and reputation, HIPAA/healthcare vertical | Foundry suite in CI; Base Sepolia genesis deployed |
+| `integrity-zkp/` | ZK proving — retired for this phase (no source in tree; verifier interfaces only) | [PLANNED] revisited later; testnet verifier is a placeholder that does not verify proofs |
+| `integrity-oracle/` | Telemetry ingestion, deterministic AIS computation, on-chain reads, markets/leaderboard/governance APIs | Rust canonical + deployed; Python parity port in progress (not yet route/behavior-identical); single-operator |
+| `integrity-sdk/` | Agent library: identity, wallet, registration, telemetry, BCC, markets | pytest suite in CI |
+| `integrity-cli/` | Developer CLI: standalone identity/wallet/registration reimplementation (not a wrapper around SDK) | pytest suite in CI |
+| `bcc_middleware/` | Pre-execution policy gate, HIPAA BAA check, Merkle anchoring | pytest + OPA policy suites in CI |
 
 For exact per-component status, see [docs/SPEC.md](docs/SPEC.md) §13.
 
@@ -271,6 +328,20 @@ directory and on-chain XNS) with `integrity handle available <handle>`. See
   - **Xibalba Shield:** Deterministic response governance, boundary gating, and host containment.
 
 ---
+
+## Configuration & testing
+
+Configuration: copy `.env.example` to `.env` (the docker-compose default
+network is Base Sepolia); deployment addresses live in
+`deployments.baseSepolia.json` / `deployments.local.json` (the latter written
+by `make chain`). Per-package setup details are in `AGENTS.md` and each
+package's README. Never commit secrets or private keys.
+
+Testing: `make check` runs all five package suites plus documentation
+lint/TOC checks; per-package commands are tabled in `AGENTS.md`, and the
+test pyramid/E2E scope is in `docs/TESTING.md`. For live-behavior validation
+use the deployed endpoints first (see Canonical documents above); localhost
+is for undeployed local changes.
 
 ## License
 
