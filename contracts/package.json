@@ -1,6 +1,9 @@
 {
   "name": "@integrity-protocol/contracts",
   "version": "0.1.0",
+  "engines": {
+    "node": ">=22"
+  },
   "private": true,
   "description": "On-chain identity, reputation, staking, and HIPAA-vertical contracts for the Integrity Protocol (Sovereign Agents).",
   "license": "MIT",

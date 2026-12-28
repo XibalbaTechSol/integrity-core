@@ -5,7 +5,7 @@ This test sends a payload with known floats and checks if the oracle accepts it.
 import json
 import requests
 from pathlib import Path
-from cryptography.hazmat.primitives.serialization import load_pem_private_key, Encoding, PublicFormat
+from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
 pem = Path("/home/xibalba/.integrity-cli/identity/xibalba.pem").read_bytes()
 sk = load_pem_private_key(pem, password=None)

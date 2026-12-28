@@ -123,9 +123,10 @@ test: ## Run all five package suites (contracts, oracle, sdk, cli, bcc)
 help: ## Show available targets
 	@grep -E '^[a-zA-Z0-9-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
 
-lint: ## Documentation lint (wiki linter + TOC); no repo-wide code linter configured
+lint: ## Documentation lint (wiki linter + TOC) + Ruff code lint (uvx; no root env in this repo)
 	python3 scripts/wiki_linter.py
 	python3 scripts/wiki_toc.py --check
+	uvx ruff@0.17.6 check .
 
 check: test lint ## All package suites + documentation checks (CI-equivalent local gate)
 

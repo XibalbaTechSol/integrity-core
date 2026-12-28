@@ -4,11 +4,9 @@ Matches offchain_registration.rs.
 """
 
 from __future__ import annotations
-
 import hashlib
 import hmac
 import time
-
 from integrity_oracle.crypto import canonical_json_bytes
 from integrity_oracle.crypto.ed25519 import Ed25519Error, verify_ed25519_signature
 from integrity_oracle.crypto.suites import (
@@ -18,6 +16,9 @@ from integrity_oracle.crypto.suites import (
     decode_multibase_pubkey,
     verify_raw,
 )
+from pydantic import BaseModel
+
+
 
 DOMAIN = "integrity.agent.register.offchain.v1"
 MODULAR_DOMAIN = "integrity.agent.register.offchain.v2"
@@ -56,7 +57,6 @@ class MalformedSignatureError(ProofError):
     pass
 
 
-from pydantic import BaseModel, Field
 
 
 class BadSignatureError(ProofError):

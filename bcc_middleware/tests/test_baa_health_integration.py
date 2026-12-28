@@ -40,7 +40,6 @@ from eth_account import Account
 from web3 import Web3
 
 from app.baa import BAAStatus, check_baa_status
-from app.config import Settings
 from tests.helpers import bind_actor, chain_settings, new_agent
 
 _ORACLE_URL = "http://oracle.test"

@@ -13,7 +13,7 @@ import pytest
 
 from integrity_cli import subject_cmd
 from integrity_sdk.identity import IdentityDocument, verify_registration
-from integrity_sdk.identity.registration import build_registration_envelope, verify_registration as vr
+from integrity_sdk.identity.registration import build_registration_envelope
 
 
 def test_init_writes_a_public_document_and_keeps_keys_outside_the_folder(tmp_path, monkeypatch):

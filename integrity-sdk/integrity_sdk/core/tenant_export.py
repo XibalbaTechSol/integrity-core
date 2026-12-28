@@ -23,7 +23,6 @@ from .tenancy import (
     AgentRegistration,
     DeviceRegistration,
     LocalRegistry,
-    RegistryError,
     TenantAuditEvent,
     TenantIdentity,
     TenantPolicy,

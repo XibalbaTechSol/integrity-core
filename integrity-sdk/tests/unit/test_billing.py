@@ -201,7 +201,7 @@ def test_verify_event_accepts_within_tolerance():
     assert ready().verify_event(body, sign(body, ts=NOW - 300), now=NOW)
 
 
-@pytest.mark.parametrize("header", ["", "v1=abc", f"t={NOW}", f"t=x,v1=abc", f"t={NOW},t={NOW},v1=abc"])
+@pytest.mark.parametrize("header", ["", "v1=abc", f"t={NOW}", "t=x,v1=abc", f"t={NOW},t={NOW},v1=abc"])
 def test_verify_event_rejects_malformed_headers(header):
     with pytest.raises(ValueError):
         ready().verify_event(event_body(), header, now=NOW)

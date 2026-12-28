@@ -15,7 +15,6 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from eth_account import Account
 from eth_utils import keccak
-from web3 import Web3
 from web3.exceptions import ContractCustomError, ContractLogicError
 
 from integrity_sdk import chain

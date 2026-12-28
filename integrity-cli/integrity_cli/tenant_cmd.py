@@ -24,8 +24,7 @@ from integrity_sdk.core import (
     TenantExportError,
 )
 
-from . import output
-from .output import EXIT_NO, EXIT_OK, EXIT_USAGE, JSON_OPTION_HELP, Reporter
+from .output import EXIT_NO, JSON_OPTION_HELP, Reporter
 
 DEFAULT_REGISTRY_PATH = Path.home() / ".integrity" / "tenants.json"
 

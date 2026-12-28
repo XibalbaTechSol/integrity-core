@@ -1,26 +1,18 @@
 import binascii
 import json
-import os
 from pathlib import Path
 from typing import Dict, Any
-
 from eth_utils import keccak
 from . import chain, identity, wallet
+import abc
+from contextlib import contextmanager
+from typing import List, Iterator
+
 
 VAULT_DIR = Path.home() / ".integrity-cli" / "vault"
 
 
-import abc
-import binascii
-import json
-import os
-from contextlib import contextmanager
-from pathlib import Path
-from typing import Dict, Any, List, Iterator
 
-from eth_utils import keccak
-from web3 import Web3
-from . import chain, identity, wallet
 
 
 VAULT_DIR = Path.home() / ".integrity-cli" / "vault"

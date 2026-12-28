@@ -7,9 +7,6 @@ from __future__ import annotations
 
 import logging
 import os
-import re
-from dataclasses import dataclass
-from typing import Any
 
 import httpx
 from cryptography.exceptions import InvalidSignature
@@ -137,14 +134,14 @@ def validate_domain(domain: str) -> None:
 
 def validate_github_login(login: str) -> None:
     """Validates GitHub login name."""
-    l = login.strip()
+    item = login.strip()
     if (
-        not l
-        or len(l) > 39
-        or l.startswith("-")
-        or l.endswith("-")
-        or "--" in l
-        or not all(c.isalnum() or c == "-" for c in l)
+        not item
+        or len(item) > 39
+        or item.startswith("-")
+        or item.endswith("-")
+        or "--" in item
+        or not all(c.isalnum() or c == "-" for c in item)
     ):
         raise InvalidDomainError(f"invalid github login: {login}")
 

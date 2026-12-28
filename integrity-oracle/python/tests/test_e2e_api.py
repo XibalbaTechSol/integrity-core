@@ -13,7 +13,6 @@ Validates the full HTTP REST interface, including:
 from __future__ import annotations
 
 import hashlib
-import json
 import time
 from unittest.mock import AsyncMock, MagicMock
 
@@ -22,8 +21,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
 
 from integrity_oracle.app import create_app
-from integrity_oracle.config import Config, PhiBackstopMode
-from integrity_oracle.crypto import canonical_json_bytes
+from integrity_oracle.config import PhiBackstopMode
 from integrity_oracle.offchain_registration import signing_message
 from integrity_oracle.ratelimit import RateLimiter
 from integrity_oracle.state import AppState

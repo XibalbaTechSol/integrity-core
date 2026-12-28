@@ -4,7 +4,6 @@ import builtins
 import os
 from unittest import mock
 
-import pytest
 
 from integrity_sdk.hardware import get_virtualization_env
 

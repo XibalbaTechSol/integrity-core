@@ -6,15 +6,12 @@ installable, so the small verifier here mirrors the published C4 rules.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 import jcs
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from eth_utils import keccak
 
 RECEIPT_VERSION = "integrity.receipt/1"

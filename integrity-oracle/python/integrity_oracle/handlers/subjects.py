@@ -18,7 +18,7 @@ import time
 from typing import Any
 
 from fastapi import APIRouter, Depends, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from integrity_oracle import ontology_guard, subjects as subject_store
 from integrity_oracle.error import (
@@ -35,10 +35,9 @@ from integrity_sdk.identity import (
     IdentityDocument,
     NonceReplayed,
     RegistrationError,
-    build_registration_envelope,  # re-exported for callers/tests
     verify_registration,
 )
-from integrity_sdk.identity.registration import REGISTER_AUDIENCE, REGISTER_TYPE
+from integrity_sdk.identity.registration import REGISTER_AUDIENCE
 
 router = APIRouter(tags=["subject"])
 

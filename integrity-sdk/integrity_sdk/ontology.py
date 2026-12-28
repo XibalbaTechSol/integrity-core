@@ -81,7 +81,7 @@ def erc8004_binding_graph(binding: Any, *, subject_did: str) -> "Graph":
     """
     from collections.abc import Mapping
     import hashlib
-    from rdflib import Graph, Literal, URIRef
+    from rdflib import Graph, Literal
     from rdflib.namespace import RDF, XSD
 
     if not isinstance(binding, Mapping):

@@ -4,8 +4,9 @@ Reads the wire JSON payload from /tmp/debug_wire.json, simulates what the
 oracle does (parse with serde_json, reconstruct signable, canonicalize),
 and compares with Python's canonical bytes."""
 import json
-import subprocess
 from pathlib import Path
+from integrity_sdk import bcc
+import re
 
 # Read the wire payload
 wire = Path("/tmp/debug_wire.json").read_text()
@@ -15,7 +16,6 @@ payload = json.loads(wire)
 signable = {k: v for k, v in payload.items() if k != "signature"}
 
 # Python canonical
-from integrity_sdk import bcc
 py_canonical = bcc.canonical_json_bytes(signable)
 print(f"Python canonical: {len(py_canonical)} bytes")
 
@@ -58,7 +58,6 @@ if py_canonical != re_canonical:
 
 # The REAL test: check what happens to the floats specifically
 # Parse the canonical JSON and look at float formatting
-import re
 # Find all numbers in the canonical JSON
 py_nums = re.findall(r'(?<=[,:{\[])(-?\d+\.?\d*(?:[eE][+-]?\d+)?)', py_str)
 print(f"\nNumbers in canonical: {len(py_nums)}")
@@ -86,9 +85,8 @@ print(f"\nNumbers in canonical: {len(py_nums)}")
 # Wait - requests uses json.dumps(payload) which by default uses ensure_ascii=True!
 # Actually no - let me check.
 print("\n--- requests default json serialization ---")
-import requests.models
 # Check the default encoder
-print(f"requests uses json module with default settings")
+print("requests uses json module with default settings")
 # requests.post(json=...) calls json.dumps(data) directly
 
 # The actual requests source code does:

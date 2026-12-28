@@ -6,9 +6,8 @@ import secrets
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from integrity_oracle.crypto import verify_agent_signature
 from integrity_oracle.db import (
     active_verification_tiers,
     consume_dns_challenge,
@@ -30,7 +29,6 @@ from integrity_oracle.verification import (
     resolve_verification_txt,
     validate_domain,
     validate_github_login,
-    verify_txt_records,
 )
 
 router = APIRouter(tags=["verification"])
@@ -92,7 +90,7 @@ async def request_dns_challenge(
     nonce = secrets.token_hex(16)
     from datetime import datetime, timedelta, timezone
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=CHALLENGE_TTL_MINUTES)
-    challenge_id = await issue_dns_challenge(
+    await issue_dns_challenge(
         state.db_pool,
         agent_id=did,
         challenge_type="dns",
@@ -189,7 +187,7 @@ async def request_github_challenge(
     subject = github_subject(req.github_login)
     from datetime import datetime, timedelta, timezone
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=CHALLENGE_TTL_MINUTES)
-    challenge_id = await issue_dns_challenge(
+    await issue_dns_challenge(
         state.db_pool,
         agent_id=did,
         challenge_type="github",

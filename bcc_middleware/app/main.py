@@ -77,10 +77,10 @@ from app.merkle import MerkleBatcher, leaf_hash
 from app.nonce_store import NonceStore
 from app.opa_client import OPADecision, OPAUnavailableError, evaluate as opa_evaluate
 from app.receipt_anchor import anchor_pending_epochs
-from app.gate_receipts import NO_PACK_HASH, REASON_RECEIPT_UNAVAILABLE, REASON_REGO_DENY, REASON_REGO_PERMIT, BccReceipts, RecordResult
+from app.gate_receipts import REASON_RECEIPT_UNAVAILABLE, REASON_REGO_DENY, REASON_REGO_PERMIT, BccReceipts, RecordResult
 from integrity_sdk.core import ReceiptSetupError
 from app.pack_policy import PackPolicy, PackPolicyError, requires_baa as pack_requires_baa
-from app.token_budget import TokenBudgetEnforcer, token_budget_enforcer
+from app.token_budget import token_budget_enforcer
 from app.schemas import (
     BCCCommitment,
     BCCInterceptResponse,

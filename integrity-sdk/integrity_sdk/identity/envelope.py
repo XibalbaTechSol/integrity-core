@@ -39,7 +39,7 @@ from typing import Any, Final, Protocol
 from ..core.jcs import canonical_bytes, sha256_hex
 from ..crypto import verify_with_multibase
 from ..did import Keypair
-from .keys import ENVELOPE_TYPES, KeyPolicyError, KeyRecord, KeyRole, ROLE_PURPOSES
+from .keys import KeyRecord, KeyRole, ROLE_PURPOSES
 
 ENVELOPE_VERSION: Final = "integrity.identity.envelope.v2"
 ENVELOPE_DOMAIN: Final = b"integrity.identity.envelope.v2\x00"

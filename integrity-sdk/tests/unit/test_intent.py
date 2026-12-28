@@ -225,7 +225,7 @@ def test_nested_execution_span_correlates_via_parent_run_id():
         chain_id=31337,
         verifying_contract="0x111111111111111111111111111111111111111a",
         client=client,
-    ) as intent:
+    ):
         @traceable(name="write_emr", run_type="tool", client=client)
         def do_write():
             return "ok"

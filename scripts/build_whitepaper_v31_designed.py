@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Create the designed v3.1 whitepaper release with local MathJax rendering."""
 from __future__ import annotations
-import html, re, shutil, subprocess
+import html
+import re
+import shutil
+import subprocess
 from pathlib import Path
 from PIL import Image, ImageChops
 
@@ -43,7 +46,8 @@ def plain_math(value: str) -> str:
 def rich(text: str) -> str:
     tokens = []
     def hold(value: str) -> str:
-        tokens.append(value); return f"\x00{len(tokens)-1}\x00"
+        tokens.append(value)
+        return f"\x00{len(tokens)-1}\x00"
     # Protect math before HTML escaping and render it as v3-style formula text.
     text = re.sub(r"\$\$(.+?)\$\$", lambda m: hold(f'<span class="math-display">{html.escape(plain_math(m.group(1)))}</span>'), text)
     text = re.sub(r"(?<!\\)\$(.+?)(?<!\\)\$", lambda m: hold(f'<code class="math-inline">{html.escape(plain_math(m.group(1)))}</code>'), text)
@@ -61,8 +65,10 @@ def table(lines: list[str]) -> str:
     rows = []
     for line in lines:
         cells = [x.strip() for x in line.strip().strip("|").split("|")]
-        if not all(re.fullmatch(r"[-: ]+", c or " ") for c in cells): rows.append(cells)
-    if not rows: return ""
+        if not all(re.fullmatch(r"[-: ]+", c or " ") for c in cells):
+                                                                      rows.append(cells)
+    if not rows:
+                 return ""
     out = ["<table><thead><tr>"] + [f"<th>{rich(x)}</th>" for x in rows[0]] + ["</tr></thead><tbody>"]
     for row in rows[1:]:
         out.append("<tr>" + "".join(f"<td>{rich(row[i] if i < len(row) else '')}</td>" for i in range(len(rows[0]))) + "</tr>")
@@ -70,55 +76,115 @@ def table(lines: list[str]) -> str:
 
 
 def convert(md: str) -> tuple[str, list[str]]:
-    lines = md.replace("\r\n", "\n").splitlines(); out=[]; headings=[]; para=[]; bullets=[]; i=0
+    lines = md.replace("\r\n", "\n").splitlines()
+    out=[]
+    headings=[]
+    para=[]
+    bullets=[]
+    i=0
     def flush():
         nonlocal para
-        if para: out.append(f"<p>{rich(' '.join(x.strip() for x in para))}</p>"); para=[]
+        if para:
+                 out.append(f"<p>{rich(' '.join(x.strip() for x in para))}</p>")
+        para=[]
     def flush_bullets():
         nonlocal bullets
-        if bullets: out.append("<ul>"+"".join(f"<li>{x}</li>" for x in bullets)+"</ul>"); bullets=[]
+        if bullets:
+                    out.append("<ul>"+"".join(f"<li>{x}</li>" for x in bullets)+"</ul>")
+        bullets=[]
     while i < len(lines):
         line=lines[i]
         if line.startswith("```"):
-            flush(); flush_bullets(); lang=html.escape(line[3:].strip()); i+=1; code=[]
-            while i<len(lines) and not lines[i].startswith("```"): code.append(lines[i]); i+=1
-            out.append(f'<pre class="code" data-lang="{lang}">{html.escape(chr(10).join(code))}</pre>'); i+=1; continue
+            flush()
+            flush_bullets()
+            lang=html.escape(line[3:].strip())
+            i+=1
+            code=[]
+            while i<len(lines) and not lines[i].startswith("```"):
+                                                                   code.append(lines[i])
+            i+=1
+            out.append(f'<pre class="code" data-lang="{lang}">{html.escape(chr(10).join(code))}</pre>')
+            i+=1
+            continue
         if line.strip()=="$$":
-            flush(); flush_bullets(); i+=1; eq=[]
-            while i<len(lines) and lines[i].strip()!="$$": eq.append(lines[i]); i+=1
-            out.append(f'<div class="equation"><code>{html.escape(plain_math(chr(10).join(eq)))}</code></div>'); i+=1; continue
+            flush()
+            flush_bullets()
+            i+=1
+            eq=[]
+            while i<len(lines) and lines[i].strip()!="$$":
+                                                           eq.append(lines[i])
+            i+=1
+            out.append(f'<div class="equation"><code>{html.escape(plain_math(chr(10).join(eq)))}</code></div>')
+            i+=1
+            continue
         if line.strip().startswith("|") and line.strip().endswith("|"):
-            flush(); flush_bullets(); rows=[line]; i+=1
-            while i<len(lines) and lines[i].strip().startswith("|") and lines[i].strip().endswith("|"): rows.append(lines[i]); i+=1
-            out.append(table(rows)); continue
+            flush()
+            flush_bullets()
+            rows=[line]
+            i+=1
+            while i<len(lines) and lines[i].strip().startswith("|") and lines[i].strip().endswith("|"):
+                                                                                                        rows.append(lines[i])
+            i+=1
+            out.append(table(rows))
+            continue
         m=re.match(r"^(#{1,6})\s+(.*)$",line)
         if m:
-            flush(); flush_bullets(); title=m.group(2).strip(); headings.append(title); anchor=re.sub(r"[^a-z0-9]+","-",title.lower()).strip("-")
-            out.append(f'<h{len(m.group(1))} id="{anchor}">{rich(title)}</h{len(m.group(1))}>'); i+=1; continue
-        if line.strip()=="---": flush(); flush_bullets(); out.append("<hr>"); i+=1; continue
+            flush()
+            flush_bullets()
+            title=m.group(2).strip()
+            headings.append(title)
+            anchor=re.sub(r"[^a-z0-9]+","-",title.lower()).strip("-")
+            out.append(f'<h{len(m.group(1))} id="{anchor}">{rich(title)}</h{len(m.group(1))}>')
+            i+=1
+            continue
+        if line.strip()=="---":
+                                flush()
+        flush_bullets()
+        out.append("<hr>")
+        i+=1
+        continue
         if line.startswith(">"):
-            flush(); flush_bullets(); q=[]
+            flush()
+            flush_bullets()
+            q=[]
             while i<len(lines) and lines[i].startswith(">"):
-                q.append(lines[i][1:].strip()); i+=1
-            out.append("<blockquote>"+rich(" ".join(q))+"</blockquote>"); continue
+                q.append(lines[i][1:].strip())
+                i+=1
+            out.append("<blockquote>"+rich(" ".join(q))+"</blockquote>")
+            continue
         m=re.match(r"^\s*[-*]\s+(.*)$",line)
-        if m: flush(); bullets.append(rich(m.group(1))); i+=1; continue
-        if not line.strip(): flush(); flush_bullets(); i+=1; continue
-        para.append(line); i+=1
-    flush(); flush_bullets(); return "\n".join(out), headings
+        if m:
+              flush()
+        bullets.append(rich(m.group(1)))
+        i+=1
+        continue
+        if not line.strip():
+                             flush()
+        flush_bullets()
+        i+=1
+        continue
+        para.append(line)
+        i+=1
+    flush()
+    flush_bullets()
+    return "\n".join(out), headings
 
 
 def main() -> None:
-    OUT.mkdir(parents=True, exist_ok=True); ASSETS.mkdir(parents=True, exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
+    ASSETS.mkdir(parents=True, exist_ok=True)
     # Crop the existing black Xibalba mark's white margins for clean cover placement.
     cropped=ASSETS/"xibalba_logo_black_cropped.png"
     with Image.open(LOGO_SRC).convert("RGB") as im:
         bg=Image.new("RGB", im.size, color=255)
         diff=ImageChops.difference(im, bg)
         box=diff.getbbox()
-        if box: im.crop(box).save(cropped)
-        else: im.save(cropped)
-    if not MATHJAX_SRC.exists(): raise SystemExit("Missing /tmp/mathjax.js; download MathJax before building")
+        if box:
+                im.crop(box).save(cropped)
+        else:
+              im.save(cropped)
+    if not MATHJAX_SRC.exists():
+                                 raise SystemExit("Missing /tmp/mathjax.js; download MathJax before building")
     shutil.copy2(MATHJAX_SRC, ASSETS/"mathjax-tex-svg.js")
     body, headings=convert(SOURCE.read_text(encoding="utf-8"))
     toc="".join(f'<li><a href="#{re.sub(r"[^a-z0-9]+","-",h.lower()).strip("-")}">{html.escape(h)}</a></li>' for h in headings if re.match(r"^(?:\d+|Appendix)",h))
@@ -137,4 +203,5 @@ def main() -> None:
     subprocess.run(["google-chrome","--headless","--no-sandbox","--disable-gpu", "--no-pdf-header-footer", "--run-all-compositor-stages-before-draw", f"--print-to-pdf={PDF}",str(rendered)],check=True,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
     print(PDF)
 
-if __name__ == "__main__": main()
+if __name__ == "__main__":
+                           main()

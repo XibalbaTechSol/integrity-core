@@ -39,7 +39,29 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "MCPTelemetryTransport": (".telemetry.transports", "MCPTelemetryTransport"),
 }
 
-__all__ = list(_LAZY_EXPORTS)
+# Literal (not list(_LAZY_EXPORTS)) so static analysers can see the
+# TYPE_CHECKING re-exports below are the public API. Contents must stay
+# in sync with _LAZY_EXPORTS keys.
+__all__ = [
+    "IntegrityClient",
+    "IntegrityAgent",
+    "AgentIdentityError",
+    "AgentNotRegisteredError",
+    "IntegrityHookAdapter",
+    "normalize_hook",
+    "integrity",
+    "SDKAgent",
+    "ReadinessCheck",
+    "RegistrationReadiness",
+    "assess_local_readiness",
+    "migrate_identity_store",
+    "identity_history",
+    "latest_identity",
+    "PrivacyPolicy",
+    "HttpTelemetryTransport",
+    "OTLPHttpTransport",
+    "MCPTelemetryTransport",
+]
 
 
 def __getattr__(name: str) -> Any:

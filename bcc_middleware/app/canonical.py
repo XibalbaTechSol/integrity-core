@@ -26,10 +26,7 @@ reconciliation" #1-2) ***. Two things §4.2 originally left open, now pinned:
 
 from __future__ import annotations
 
-import hashlib
-import json
 
-import base58
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from integrity_sdk.crypto.suites import (

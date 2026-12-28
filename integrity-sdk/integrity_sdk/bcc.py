@@ -30,7 +30,6 @@ of the canonical intent payload (not a policy choice made here).
 from __future__ import annotations
 
 import hashlib
-import json
 import fcntl
 import os
 import threading

@@ -2,7 +2,6 @@
 signable dict to a file before and after what serde_json would do."""
 import json
 import sys
-import time
 from pathlib import Path
 from integrity_sdk.did import Keypair
 from integrity_sdk.client import IntegrityClient
@@ -18,7 +17,6 @@ with open(doc_path, "r") as f:
     agent_id = json.load(f)["id"]
 
 # Monkey-patch flush_telemetry to capture the signable dict
-import integrity_sdk.client as client_mod
 
 original_flush = IntegrityClient.flush_telemetry
 
@@ -114,7 +112,7 @@ client = IntegrityClient(
 transcript_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/home/xibalba/.gemini/antigravity-cli/brain/fd43b907-10e3-4eb2-a297-1e6f42e2a505/.system_generated/logs/transcript.jsonl")
 
 with open(transcript_path, "r") as f:
-    lines = [l for l in f.readlines() if l.strip()][:5]
+    lines = [item for item in f.readlines() if item.strip()][:5]
 
 print(f"Using {len(lines)} transcript lines")
 
