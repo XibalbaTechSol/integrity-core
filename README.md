@@ -208,6 +208,21 @@ Zero in any component yields zero overall ($0 \cdot x = 0$) — aspirational ave
 
 For the full conceptual derivation, see [docs/SPEC.md](docs/SPEC.md) §4.
 
+## Ontology (shared agent vocabulary)
+
+Every surface (SDK, BCC, oracle, Cortex, Shield, Console, pca-os) describes
+the same actor, span, grant, and evidence in one versioned vocabulary from
+the [`xibalba-ontology`](https://github.com/XibalbaTechSol/xibalba-ontology)
+package: an `xb:Agent` *is* its `xb:Subject`, credentials prove it
+(`xb:identityDid`/`xb:currentDid`), tenancy is only `xb:FleetMembership`,
+and control is `xb:controlledBy`. Well-formedness is SHACL, truth is
+SPARQL ASK preconditions behind one fail-closed `guard()`, policy is the
+signed pack, lineage is PROV-O. Domain modules cover clinical (FHIR-aligned),
+Shield immunity (content-free mesh), trading (`xb:riskFraction` 5% boundary),
+and compliance controls (evidence-export Phase B). Consumers pin the
+`v0.8.0` Git tag — never a raw SHA. Full explainer:
+[docs/wiki/concepts/ontology.md](docs/wiki/concepts/ontology.md).
+
 ## Policy Architecture (On-chain vs Off-chain)
 
 When writing complex rules or safety guardrails for an agent, developers must choose between evaluating the policy off-chain via BCC/OPA or using the bounded on-chain execution policy for value enforcement. Both operate on a fail-closed basis. The v1 architecture does not add an on-chain adapter registry or arbitrary on-chain policy compiler.
@@ -309,6 +324,7 @@ directory and on-chain XNS) with `integrity handle available <handle>`. See
 - **[docs/WHITEPAPER.md](docs/WHITEPAPER.md)** — narrative and architecture
 - **[docs/CONTROLS_MATRIX.md](docs/CONTROLS_MATRIX.md)** — audit controls map (HIPAA, NIST, OWASP, AIUC-1)
 - **[docs/INTERFACE_CONTRACT.md](docs/INTERFACE_CONTRACT.md)** — cross-package schemas, ports, env vars, registration sequence
+- **[docs/wiki/concepts/ontology.md](docs/wiki/concepts/ontology.md)** — ontology: shared vocabulary, guardrail stack, domain modules, version pinning
 - **[docs/adr/ADR-0002-mainnet-readiness.md](docs/adr/ADR-0002-mainnet-readiness.md)** — current deployment boundary
 - **[PRODUCTION_GAPS.md](PRODUCTION_GAPS.md)** — unbuilt requirements and disclosed limitations
 - **[docs/TESTING.md](docs/TESTING.md)** — test pyramid and E2E scope
