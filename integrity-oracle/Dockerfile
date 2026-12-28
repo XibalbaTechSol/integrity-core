@@ -40,4 +40,9 @@ COPY --from=builder /usr/src/integrity/target/release/oracle-backend /app/oracle
 
 EXPOSE 8080 4317
 
+# Liveness probe (standards round-5 parity: /healthz on every service).
+# docker-compose.yml overrides this with a real-data-path probe.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8080/healthz || exit 1
+
 ENTRYPOINT ["/app/oracle-backend"]

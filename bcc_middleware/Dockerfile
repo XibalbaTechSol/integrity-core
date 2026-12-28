@@ -39,6 +39,11 @@ ENV OPA_URL=http://opa:8181 \
 
 EXPOSE 8000
 
+# Liveness probe (standards round-5 parity: /healthz on every service).
+# docker-compose.yml overrides this with its own probe of the same path.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4)" || exit 1
+
 # --no-sync: the environment was fully resolved by `uv sync --frozen --no-dev` above. Without it, `uv run`
 # re-syncs at every container start and tries to download the dev group (pytest, ...), which fails on a host
 # with no package-index access and otherwise silently installs test tooling into a production image.

@@ -24,4 +24,8 @@ ENV PYTHONUNBUFFERED=1
 
 EXPOSE 8080 4317
 
+# Liveness probe (standards round-5 parity: /healthz on every service).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8080/healthz || exit 1
+
 ENTRYPOINT ["python", "-m", "integrity_oracle.main"]
