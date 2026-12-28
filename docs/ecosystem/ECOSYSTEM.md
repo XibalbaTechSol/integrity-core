@@ -24,9 +24,9 @@
 
 3. **`xibalba-shield` (Cryptographic Topology & Response Governance):**
    - Enforces topological boundary gating, ensuring zero probability of reaching unauthorized states.
-   - Provides vendor-neutral EDR response governance (CrowdStrike, Defender, SentinelOne) and agent execution gating (MCP, SOAR).
+   - Provides EDR response governance through one vendor connector (CrowdStrike; not yet exercised against a live Falcon tenant) plus a labeled simulated provider, and agent execution gating (MCP, SOAR).
    - *"The EDR detects and acts; Shield proves who authorized it."*
-   - Produces signed, tamper-evident action receipts and HIPAA compliance assurance.
+   - Produces signed, tamper-evident action receipts and audit evidence (Shield is not a HIPAA product by itself).
 
 4. **`integrity-console` (The Universal Verifiable Operator Window):**
    - Independent operator presentation and account layer.
