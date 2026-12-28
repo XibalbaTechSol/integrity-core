@@ -1,4 +1,4 @@
-.PHONY: help setup chain chain-reset up up-local down test check lint sync-abis check-deploy
+.PHONY: help setup chain chain-reset up up-local down test check lint sync-abis check-deploy check-pins
 
 setup: ## Install every package's dependencies
 	cd contracts && npm install
@@ -128,3 +128,6 @@ lint: ## Documentation lint (wiki linter + TOC); no repo-wide code linter config
 	python3 scripts/wiki_toc.py --check
 
 check: test lint ## All package suites + documentation checks (CI-equivalent local gate)
+
+check-pins: ## Verify shared dependency pins agree across this repo
+	python3 scripts/check_pins.py

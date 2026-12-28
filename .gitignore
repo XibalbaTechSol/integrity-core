@@ -93,3 +93,7 @@ gas_usage.jsonl
 # time and never committed -- packs/<name> stays Rego-only source (docs/design/bcc-shared-pack-migration.md).
 # This guard keeps a stray build out of the repo if someone builds in-place instead of in the copy.
 packs/**/policy.wasm
+
+# --- standards round-2: secrets & tooling baseline (all repos) ---
+.env.*
+!.env.production.example
