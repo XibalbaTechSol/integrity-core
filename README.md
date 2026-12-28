@@ -1,5 +1,7 @@
 # Integrity Protocol — v1.0.0-draft
 
+[![CI](https://github.com/XibalbaTechSol/integrity-core/actions/workflows/ci.yml/badge.svg)](https://github.com/XibalbaTechSol/integrity-core/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 > **The Physics Engine of the Machine Economy**
 
 Autonomous AI agents have become economic principals: they control capital, negotiate contracts, query sensitive records, and execute irreversible real-world actions without a human in the loop. The conventional AI industry treats safety and compliance as external "guardrails"—software shims placed around generative models. 
@@ -21,9 +23,24 @@ When integrity is the mathematical reward, verifiable behavior is no longer an e
 
 ---
 
+## Quick start for developers
+
+Prerequisites: Python 3.12+ with `uv`, Foundry (`forge`/`anvil`), Rust (`cargo`), Docker — per-package details in `AGENTS.md`.
+
+```bash
+git clone https://github.com/XibalbaTechSol/integrity-core.git
+cd integrity-core
+make setup      # install every package's dependencies
+make test       # all five package suites (contracts, oracle, sdk, cli, bcc)
+make check      # test + documentation lint/TOC checks
+make chain      # optional: local anvil + genesis deploy
+```
+
+Full guide: [Quick start](#quick-start) below · Normative spec: [docs/SPEC.md](docs/SPEC.md) · Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · Security: [SECURITY.md](SECURITY.md)
+
 ## The Five-Repository Ecosystem Topology
 
-The Integrity Ecosystem aligns autonomous machine behavior with cryptographic and thermodynamic reality across four specialized repositories:
+The Integrity Ecosystem aligns autonomous machine behavior with cryptographic and thermodynamic reality across five specialized repositories:
 
 | Repository | Role | Paradigm & Function |
 |---|---|---|

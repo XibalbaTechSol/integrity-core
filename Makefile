@@ -1,13 +1,13 @@
-.PHONY: setup chain chain-reset up down test sync-abis check-deploy
+.PHONY: help setup chain chain-reset up up-local down test check lint sync-abis check-deploy
 
-setup:
+setup: ## Install every package's dependencies
 	cd contracts && npm install
 	cd integrity-oracle && cargo build
 	cd integrity-sdk && uv sync --extra connector
 	cd integrity-cli && uv sync
 	cd bcc_middleware && uv sync
 
-chain:
+chain: ## Start local anvil + deploy genesis contracts
 	touch deployments.local.json
 	@# Load existing state if present so registered agents survive restarts.
 	@# On first run .anvil-state.json doesn't exist — no --load-state flag.
@@ -31,7 +31,7 @@ chain:
 
 # Wipe saved Anvil state and force a clean genesis deploy on the next `make chain`.
 # Use this when you've changed contracts and need fresh addresses.
-chain-reset:
+chain-reset: ## Wipe local anvil state (next `make chain` does a full genesis deploy)
 	@echo "Removing .anvil-state.json — next 'make chain' will do a full genesis deploy."
 	rm -f .anvil-state.json
 	rm -f deployments.local.json
@@ -41,7 +41,7 @@ chain-reset:
 # build artifacts in contracts/out/, trimmed to just what a Python caller needs — not a
 # runtime cross-package filesystem dependency, a deliberate one-way sync step run after
 # any contract interface change.
-sync-abis:
+sync-abis: ## Extract ABIs/bytecode from forge artifacts for the SDK
 	cd contracts && forge build
 	python3 scripts/sync_abis.py
 
@@ -49,7 +49,7 @@ sync-abis:
 # oracle image was three minutes older than the commit adding the Verification Ladder
 # ceiling, so a live security control was documented, tested, committed — and not
 # running, with every other signal saying it was. Never let that be invisible again.
-check-deploy:
+check-deploy: ## Verify the running stack was built from this tree
 	python3 scripts/check_deploy_freshness.py
 
 # Default target network is Base Sepolia (see root .env) — the stack runs against the real
@@ -63,21 +63,21 @@ ORACLE_SOURCE_HASH := $(shell python3 scripts/service_content_hash.py oracle-bac
 BCC_MIDDLEWARE_SOURCE_HASH := $(shell python3 scripts/service_content_hash.py bcc-middleware)
 export ORACLE_SOURCE_HASH BCC_MIDDLEWARE_SOURCE_HASH
 
-up:
+up: ## Start the docker-compose stack (Base Sepolia default)
 	docker-compose up --build
 	@python3 scripts/check_deploy_freshness.py --warn-only || true
 
 # Local-anvil escape hatch. Anvil is no longer the default: agents registered locally do
 # not exist on Base Sepolia, so XNS/governance/primitive reads fail against a local chain
 # and the dashboard degrades to unnamed agents. Run `make chain` first.
-up-local:
+up-local: ## Start the stack against local anvil (run `make chain` first)
 	RPC_URL=http://localhost:8545 \
 	CHAIN_ID=31337 \
 	DOCKER_RPC_URL=http://host.docker.internal:8545 \
 	DOCKER_DEPLOYMENTS_FILE=/deployments.local.json \
 	docker-compose up --build
 
-down:
+down: ## Stop the docker-compose stack
 	docker-compose down
 
 # Each suite's outcome is recorded to .integrity-test-status (gitignored), which the
@@ -108,7 +108,7 @@ down:
 TEST_RUN_ID := $(shell python3 -c 'import uuid; print(uuid.uuid4())')
 TEST_STATUS := uv run --project $(CURDIR)/integrity-sdk python $(CURDIR)/scripts/record_test_status.py --run-id $(TEST_RUN_ID)
 
-test:
+test: ## Run all five package suites (contracts, oracle, sdk, cli, bcc)
 	$(TEST_STATUS) --begin contracts oracle sdk cli bcc
 	@if cd contracts && forge test; then $(TEST_STATUS) contracts pass; else $(TEST_STATUS) contracts fail; fi
 	@if cd integrity-oracle && cargo test; then $(TEST_STATUS) oracle pass; else $(TEST_STATUS) oracle fail; fi
@@ -119,3 +119,12 @@ test:
 
 # The dashboard, its Playwright e2e suite (`test-e2e`), userapi and the demo scenario engine
 # (`demo`) moved to github.com/XibalbaTechSol/integrity-console (docs/EXECUTION_PLAN.md A1).
+
+help: ## Show available targets
+	@grep -E '^[a-zA-Z0-9-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
+
+lint: ## Documentation lint (wiki linter + TOC); no repo-wide code linter configured
+	python3 scripts/wiki_linter.py
+	python3 scripts/wiki_toc.py --check
+
+check: test lint ## All package suites + documentation checks (CI-equivalent local gate)
