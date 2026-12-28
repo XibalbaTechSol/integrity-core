@@ -8,12 +8,11 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import asyncpg
 
@@ -96,16 +95,6 @@ class XnsHandleRow:
     claimed_at: datetime
 
 
-@dataclass
-class MemoryAnchorRow:
-    id: UUID
-    profile_id: str
-    agent_id: str
-    root_hash: str
-    previous_root_hash: str | None
-    merkle_tree_cid: str | None
-    anchored_at: datetime
-    tx_hash: str | None
 
 
 @dataclass
@@ -1548,6 +1537,8 @@ async def join_audit_intent(
             )
         return results
 
+@dataclass(slots=True)
+class IntentOutcomeRow:
     invocation_id: str | None
     intended_state_hash: str | None
     intent_type: str | None
@@ -1674,6 +1665,8 @@ async def reconcile_agent_intent_outcome(
             for r in rows
         ]
 
+@dataclass(slots=True)
+class AisHistoryBucket:
     bucket_start: datetime
     event_count: int
     compliance_observed_count: int

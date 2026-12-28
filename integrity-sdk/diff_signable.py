@@ -1,4 +1,3 @@
-import re
 
 def extract_json(filepath, prefix):
     with open(filepath, "r") as f:

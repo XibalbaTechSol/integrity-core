@@ -23,7 +23,7 @@ from eth_account import Account
 
 from app.baa import BAAStatus, check_baa_status
 from app.anchor import anchor_root
-from app.chain import agent_id_to_address, resolve_verification_tier
+from app.chain import resolve_verification_tier
 from app.config import Settings
 from tests.helpers import bind_actor, chain_settings, fixture_contract, mock_oracle_agent, new_agent
 
@@ -74,7 +74,7 @@ def _dummy_covered_entity() -> str:
 
 
 def test_baa_inactive_by_default(anvil_chain):
-    with respx.mock(assert_all_called=False, assert_all_mocked=False) as mock:
+    with respx.mock(assert_all_called=False, assert_all_mocked=False):
         settings = chain_settings(anvil_chain, oracle_url=_ORACLE_URL)
         agent_id, _ = new_agent()
         bind_actor(anvil_chain, agent_id, Account.create().address)
@@ -98,7 +98,7 @@ def test_baa_active_after_setActive_transaction(anvil_chain):
     this also proves flipping the flag for a *different* covered entity
     against the same agent does NOT make this pair active.
     """
-    with respx.mock(assert_all_called=False, assert_all_mocked=False) as mock:
+    with respx.mock(assert_all_called=False, assert_all_mocked=False):
         w3 = anvil_chain["w3"]
         agent_id, private_key = new_agent()
         agent_address = Account.create().address

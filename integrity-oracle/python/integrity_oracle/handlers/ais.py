@@ -11,7 +11,6 @@ from pydantic import BaseModel
 from integrity_oracle.db import (
     aggregate_for_ais,
     ais_history_buckets,
-    count_ais_axis_zeroes,
     effective_verification_tier,
     get_agent,
     list_leaderboard_cache_on_chain,
@@ -20,8 +19,6 @@ from integrity_oracle.db import (
 from integrity_oracle.scoring.ais import (
     AisComponentInputs,
     AisEngine,
-    AisWeights,
-    ZonePolicy,
 )
 from integrity_oracle.state import AppState, get_state
 

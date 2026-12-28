@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import Any, Optional
+from typing import Optional
 from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel
 

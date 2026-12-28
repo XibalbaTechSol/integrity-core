@@ -3,25 +3,20 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-import json
 import logging
 from typing import Any, Optional
-from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from pydantic import BaseModel
 
-from integrity_oracle import db, onchain_registration, offchain_registration, ontology_guard, vc
+from integrity_oracle import db, onchain_registration, ontology_guard, vc
 from integrity_oracle.error import (
     AppError,
     BadRequestError,
     AgentNotFoundError,
     IdentityConflictError,
-    HandleTakenError,
     ServiceUnavailableError,
-    ProofRejectedError,
     RateLimitedError,
-    ChainMismatchError,
 )
 from integrity_oracle.offchain_registration import (
     INVITE_TOKEN_HEADER,

@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock
 import pytest
 from opentelemetry.proto.common.v1 import common_pb2
@@ -11,13 +10,12 @@ from integrity_oracle.otlp import (
     extract_agent_id,
     hex_id_or_none,
     nanos_to_datetime,
-    any_value_to_json,
     kv_list_to_json,
     span_kind_name,
     span_status_name,
     OtlpTraceService,
 )
-from integrity_oracle.config import Config, PhiBackstopMode
+from integrity_oracle.config import PhiBackstopMode
 from integrity_oracle.ratelimit import RateLimiter
 from integrity_oracle.stream import EventBroadcaster
 

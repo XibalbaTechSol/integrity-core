@@ -30,7 +30,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -176,7 +176,7 @@ class MemoryGraph:
     def all_nodes(self) -> List[MemoryNode]:
         if not self.nodes_path.exists():
             return []
-        return [MemoryNode.from_json(json.loads(l)) for l in self.nodes_path.read_text().splitlines() if l.strip()]
+        return [MemoryNode.from_json(json.loads(item)) for item in self.nodes_path.read_text().splitlines() if item.strip()]
 
     def _index(self) -> Dict[str, MemoryNode]:
         return {n.node_id: n for n in self.all_nodes()}

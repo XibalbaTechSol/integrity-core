@@ -19,7 +19,6 @@ from integrity_sdk.core import (
     EpochClosure, GateReceiptWriter, ReceiptSetupError, ReceiptWriteError, RotationPolicy, derive_log_id, epoch_log_id,
     hmac_identifier, load_hmac_key, load_signer, verify_epoch_directory, verify_log,
 )
-from integrity_sdk.core.receipts import verify_checkpoint
 from integrity_sdk.did import Keypair
 
 HMAC_KEY = bytes(range(32))
@@ -111,7 +110,9 @@ def test_a_log_that_does_not_verify_refuses_start(tmp_path, damage):
     lines = path.read_text().splitlines()
     log_id, key = "t:1", signer
     if damage == "flip":
-        row = json.loads(lines[1]); row["decision"] = "permit"; lines[1] = json.dumps(row)
+        row = json.loads(lines[1])
+        row["decision"] = "permit"
+        lines[1] = json.dumps(row)
     elif damage == "delete_middle":
         del lines[1]
     elif damage == "garbage_line":
@@ -231,7 +232,7 @@ def _rotating(tmp_path, signer=None, clock=None, **policy):
 
 
 def test_rotation_by_count_closes_each_epoch_with_a_covering_checkpoint(tmp_path):
-    writer = _rotating(tmp_path, max_receipts=3, signer=(signer := Keypair.generate()))
+    writer = _rotating(tmp_path, max_receipts=3, signer=(_signer := Keypair.generate()))
     refs = [writer.record(**KW) for _ in range(8)]
     writer.close()
     assert [(r.log_id, r.seq) for r in refs] == [
@@ -287,7 +288,9 @@ def test_audit_catches_tampering_in_an_old_epoch_that_start_up_does_not_read(tmp
     w.close()
     path = tmp_path / "e" / "epoch-000001" / "receipts.jsonl"
     lines = path.read_text().splitlines()
-    row = json.loads(lines[0]); row["decision"] = "permit"; lines[0] = json.dumps(row)
+    row = json.loads(lines[0])
+    row["decision"] = "permit"
+    lines[0] = json.dumps(row)
     path.write_text("\n".join(lines) + "\n")
     _rotating(tmp_path, signer=signer, max_receipts=2).close()  # start-up reads only the newest epoch: still starts
     with pytest.raises(Exception):

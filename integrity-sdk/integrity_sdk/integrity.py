@@ -27,20 +27,24 @@ class SDKAgent:
         self.last_delivery_receipts: list[DeliveryReceipt] = []
 
     @property
-    def agent_id(self) -> str: return self.runtime.agent_slug
+    def agent_id(self) -> str:
+                               return self.runtime.agent_slug
     @property
-    def did(self) -> str: return self.runtime.did
+    def did(self) -> str:
+                          return self.runtime.did
 
     def emit(self, event_type: str, *, payload: Mapping[str, Any] | None = None, metadata: Mapping[str, Any] | None = None, **ids: Any) -> dict[str, Any]:
         safe_payload = self.collection.apply_nested(self.privacy.apply(payload or {}))
         safe_metadata = self.collection.apply_nested(self.privacy.apply(metadata or {}))
         event = TelemetryEnvelope(event_type=event_type, agent_id=self.runtime.agent_slug, did=self.did, harness=self.runtime.harness, principal=self.runtime.principal, device_id=self.runtime.device_id, payload=safe_payload, metadata=safe_metadata, session_id=ids.pop("session_id", getattr(self.runtime, "_session_id", None)), **ids).to_dict()
-        if self.store is not None: self.store.append(event)
+        if self.store is not None:
+                                   self.store.append(event)
         self._events.append(event)
         self.runtime.emit(event_type, telemetry_envelope=event)
         return event
 
-    def flush(self) -> bool: return self.runtime.flush()
+    def flush(self) -> bool:
+                             return self.runtime.flush()
     def start_session(self, session_id: str, **fields: Any) -> dict[str, Any]:
         self.runtime.start_session(session_id, emit=False, **fields)
         return self.emit("session_started", session_id=session_id, payload=fields)
@@ -136,7 +140,8 @@ class SDKAgent:
                 error=attempt.get("error"), dead_lettered=attempt["attempt"] == len(attempts)
             ) for event in rows if event.get("event_id") for attempt in attempts]
             for receipt in self.last_delivery_receipts:
-                if self.store is not None: self.store.record_delivery(receipt.to_dict())
+                if self.store is not None:
+                                           self.store.record_delivery(receipt.to_dict())
             raise
         exported_ids = set(transport.last_exported_event_ids)
         exported_rows = [event for event in rows if str(event.get("event_id", "")) in exported_ids]
@@ -148,7 +153,8 @@ class SDKAgent:
             error=attempt.get("error"))
             for event in exported_rows if event.get("event_id") for attempt in attempts]
         for receipt in self.last_delivery_receipts:
-            if self.store is not None: self.store.record_delivery(receipt.to_dict())
+            if self.store is not None:
+                                       self.store.record_delivery(receipt.to_dict())
         return result
 
     def export_http(self, *, base_url: str, bearer_token: str | None = None,
@@ -191,7 +197,8 @@ class SDKAgent:
             error=attempt.get("error"), dead_lettered=attempt["status"] == "failed" and attempt is attempts[-1]
         ) for event in rows if event.get("event_id") for attempt in attempts]
         for receipt in self.last_delivery_receipts:
-            if self.store is not None: self.store.record_delivery(receipt.to_dict())
+            if self.store is not None:
+                                       self.store.record_delivery(receipt.to_dict())
 
     def record_shield_decision(self, *, device_id: str | None = None, invocation_id: str, action: str, decision: str, reason: str, enforcement: str | None = None, metadata: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Record a Shield decision; this does not evaluate or bypass Shield policy."""
@@ -201,13 +208,15 @@ class SDKAgent:
         return self.emit(event_type, payload=result, invocation_id=invocation_id)
     def close(self, *, flush: bool = True) -> bool:
         result = self.runtime.close(flush=flush)
-        if self.store is not None: self.store.close()
+        if self.store is not None:
+                                   self.store.close()
         return result
 
 
 class _IntegrityFacade:
     def init(self, *, agent_id: str, harness: str = "custom", memory: str = "optional", telemetry: str = "auto", identity: str = "persistent", memory_home: str | None = None, privacy: PrivacyPolicy | None = None, **kwargs: Any) -> SDKAgent:
-        if identity != "persistent": raise ValueError("only identity='persistent' is supported; refusing ephemeral attribution")
+        if identity != "persistent":
+                                     raise ValueError("only identity='persistent' is supported; refusing ephemeral attribution")
         if memory not in {"optional", "required", "disabled", "none"}:
             raise ValueError("memory must be 'optional', 'required', or 'disabled'")
         if telemetry not in {"auto", "local", "jsonl", "sqlite", "disabled", "off", "none"}:
@@ -229,7 +238,8 @@ class _IntegrityFacade:
 
 
 def _store_for(agent_id: str, telemetry: str, retention_days: float | None = None) -> LocalEventStore | None:
-    if telemetry in ("disabled", "off", "none"): return None
+    if telemetry in ("disabled", "off", "none"):
+                                                 return None
     path = os.getenv("INTEGRITY_LOCAL_EVENTS", str(__import__("pathlib").Path.home() / ".integrity" / "telemetry" / f"{agent_id}.jsonl"))
     if retention_days is not None and telemetry == "jsonl":
         raise ValueError("telemetry='jsonl' cannot enforce retention; use telemetry='sqlite' or 'auto'")

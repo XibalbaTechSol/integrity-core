@@ -7,13 +7,13 @@ against directly-constructed spans instead.
 """
 
 from __future__ import annotations
-
 import pytest
+from integrity_sdk.telemetry import mlflow_tracing
+
 
 # MLflow is the opt-in `mlflow` extra; skip (not error) where it is not installed.
 mlflow = pytest.importorskip("mlflow")
 
-from integrity_sdk.telemetry import mlflow_tracing
 
 
 def test_trace_and_start_span_are_reexported():

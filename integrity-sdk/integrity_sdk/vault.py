@@ -25,9 +25,9 @@ import os
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional
 
-from .core.merkle import hash_pair, keccak256, merkle_proof, merkle_root, verify_leaf
+from .core.merkle import keccak256, merkle_proof, merkle_root
 
 
 def _vault_home() -> Path:

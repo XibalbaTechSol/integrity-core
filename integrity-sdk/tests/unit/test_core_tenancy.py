@@ -7,7 +7,6 @@ from integrity_sdk.core import (
     DeviceRegistration,
     LocalRegistry,
     RegistryError,
-    ROLES,
     TenantAuditEvent,
     TenantIdentity,
     TenantPolicy,

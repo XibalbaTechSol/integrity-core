@@ -1,10 +1,8 @@
 import abc
-import binascii
 import json
-import os
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, Iterator, List
 
 from eth_utils import keccak
 
@@ -184,4 +182,4 @@ class ActiveSession:
         # In this implementation, anchoring occurs outside the context manager or using a callback
         # since it requires private key access, but it's part of the primitive lifecycle
         print(f"[TrustVault] Session committed. New state root: {new_root}")
-        print(f"[TrustVault] Reminder: anchor the new root (chain.anchor_vault_root_for_did) to sync with ActionAnchor.")
+        print("[TrustVault] Reminder: anchor the new root (chain.anchor_vault_root_for_did) to sync with ActionAnchor.")

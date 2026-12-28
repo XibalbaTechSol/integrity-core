@@ -6,7 +6,6 @@ either a rejection case or a property the v1 scheme could not hold.
 """
 from __future__ import annotations
 
-import base64
 
 import pytest
 

@@ -24,20 +24,16 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Final
 
-import base64
 
-from ..core.jcs import canonical_bytes, sha256_hex
+from ..core.jcs import sha256_hex
 from ..did import Keypair
 from .envelope import (
-    EnvelopeError,
     KeyNotPermitted,
-    MalformedEnvelope,
     NonceStore,
-    VerifiedEnvelope,
     sign_envelope,
     verify_envelope,
 )
-from .keys import KeyPolicyError, KeyRecord, KeyRole, new_key
+from .keys import KeyRecord, KeyRole, new_key
 from .subject import SubjectIdError, is_subject, new_subject
 
 DOCUMENT_VERSION: Final = "integrity.identity.document.v2"

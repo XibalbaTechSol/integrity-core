@@ -10,7 +10,6 @@ import pytest
 
 from integrity_sdk.core import (
     AIS_FORMULA_VERSION,
-    AISComponents,
     AISControlZone,
     AISInputs,
     AISRewardFunction,
@@ -139,7 +138,7 @@ def test_closed_loop_controller_zones_hysteresis_and_interlocks():
     assert "draft" in state_yellow.allowed_actions
 
     # Step 2: Score rises to ~910 (above 900 GREEN threshold, but below 920 hysteresis recovery)
-    state_hysteresis = controller.step(
+    controller.step(
         AISInputs(
             entropy_variance=0.0,
             grounding_ratio=0.95,

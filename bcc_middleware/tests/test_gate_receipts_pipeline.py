@@ -373,7 +373,8 @@ def test_a_tampered_existing_log_refuses_to_start(world):
                              reason_code="R", pack_hash=None, controls=(), shadow=False))
     first.close()
     path = world.dir / "receipts.jsonl"
-    row = json.loads(path.read_text().splitlines()[0]); row["decision"] = "deny"
+    row = json.loads(path.read_text().splitlines()[0])
+    row["decision"] = "deny"
     path.write_text(json.dumps(row) + "\n")
     with pytest.raises(ReceiptSetupError):
         main_module._init_receipts(settings)

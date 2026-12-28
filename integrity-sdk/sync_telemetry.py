@@ -1,5 +1,4 @@
 import json
-import time
 from pathlib import Path
 from integrity_sdk.did import load_or_create_did
 from integrity_sdk.client import IntegrityClient
@@ -36,7 +35,7 @@ def sync_transcript():
     with open(transcript_path, "r") as f:
         lines = f.readlines()
         
-    with trace_run("Antigravity Session", run_type="chain", client=client) as run:
+    with trace_run("Antigravity Session", run_type="chain", client=client):
         for line in lines:
             if not line.strip():
                 continue

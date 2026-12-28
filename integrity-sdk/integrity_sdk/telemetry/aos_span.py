@@ -29,11 +29,12 @@ returns an empty dict (telemetry is always best-effort, never a gate).
 """
 
 from __future__ import annotations
-
 import hashlib
 import logging
 from contextlib import contextmanager
 from typing import Any, Generator
+import contextvars as _cv
+
 
 logger = logging.getLogger("integrity_sdk.telemetry.aos_span")
 
@@ -51,7 +52,6 @@ _BCC_INTENT_TYPE_KEY = "bcc.intent_type"
 # callers to thread it through manually. Stored as a simple module-level var
 # (last-write-wins) since an agent's planning phase is inherently sequential
 # within a single thread/task. For multi-agent parallelism, use contextvars.
-import contextvars as _cv
 _current_thought: _cv.ContextVar[str | None] = _cv.ContextVar(
     "integrity_aos_current_thought", default=None
 )
