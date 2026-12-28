@@ -27,7 +27,18 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .core.merkle import keccak256, merkle_proof, merkle_root
+from .core.merkle import hash_pair, keccak256, merkle_proof, merkle_root, verify_leaf
+
+# Merkle helpers are re-exported for existing callers (tests import them from here).
+__all__ = [
+    "TrustVault",
+    "VaultLeaf",
+    "hash_pair",
+    "keccak256",
+    "merkle_proof",
+    "merkle_root",
+    "verify_leaf",
+]
 
 
 def _vault_home() -> Path:
