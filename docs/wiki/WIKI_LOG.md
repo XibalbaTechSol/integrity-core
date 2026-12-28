@@ -4675,6 +4675,13 @@ integrity-core consumer wiring (this branch):
   docs, deploy config, and SDK comments (archive/releases untouched).
 - Entity pages unchanged; `docs/wiki/index.md` authority pointer corrected.
 
+## 2026-12-28 — Ontology concept page
+
+- Added `docs/wiki/concepts/ontology.md`: the shared `xb:` vocabulary
+  package (modules, subject/identity/principal/instance model, guardrail
+  stack, domain modules, v0.8.0 pinning). Linked from README's new
+  Ontology section; index + TOC synced.
+
 ## 2026-12-28 — Ontology v0.8.0 migration (integrity-core consumers)
 
 - Pinned `xibalba-ontology` to `v0.8.0` in integrity-sdk, bcc_middleware,
