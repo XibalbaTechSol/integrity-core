@@ -180,6 +180,38 @@ Neither pack adapters nor connectors can override deny, sign receipts, anchor ev
 | Authoritative AIS | Oracle/scoring-core; local AIS is self-reported feedback |
 | What Jev recommended | Jev annotation only; never policy authority |
 
+### Backbone contract — what Core owes Shield and Cortex
+
+(Folded from `docs/PRODUCTION_READINESS_PLAN.md` §5, 2026-12-28 consolidation;
+the original plan is archived at `docs/archive/2026-12/PRODUCTION_READINESS_PLAN-superseded.md`.)
+
+Core is infrastructure for two downstream SaaS products, not a SaaS product itself.
+Neither `xibalba-shield` nor `super-cortex` can finalize their own production
+timelines without these commitments from Core:
+
+1. **A published, version-pinned `integrity-sdk` release.** Today it is 0.1.0/alpha,
+   consumed only via local path. Both `super-cortex`'s own production plan (Gate 2,
+   "Standalone deployability") and any future Shield SDK dependency are blocked on
+   this. This is the single highest-leverage item here for unblocking the other two repos.
+2. **A stated semver and deprecation policy**, covering the fact that `integrity-sdk`
+   and `integrity-cli` are independent reimplementations kept in sync only by
+   cross-package round-trip tests — a downstream consumer pinning an SDK version has no
+   guarantee today about what changes underneath it between versions.
+3. **Change-visibility for downstream consumers.** A real precedent already exists for
+   this failing silently: a stale, non-editable `integrity-sdk` install in
+   `super-cortex`'s own venv would have broken on the `chain_id`/`verifying_contract`
+   signature change had it not been caught opportunistically. A publish/changelog
+   process must close this class of gap, not rely on opportunistic discovery.
+4. **Oracle multi-tenant auth and a stated uptime commitment**, once either downstream
+   product depends on Oracle scoring for real customer-facing behavior — today the
+   Oracle has no multi-tenant concept of its own and only a single production agent is
+   registered.
+5. **An explicit support boundary.** Shield and Cortex consume Core as external,
+   unprivileged callers — no special-cased access, no privileged API. Core's own
+   readiness gaps (especially the Oracle scoring gaps and the SDK publication gap
+   tracked in `PRODUCTION_GAPS.md`) sit on the critical path for both downstream
+   repos' own L1 gates.
+
 ## Trust, receipt, and memory models
 
 The organization holds guardian, HMAC, and encryption keys and funds gas. The registrar/oracle can censor or move AIS but cannot impersonate an agent account. Anchors store roots and signed checkpoints, not raw records or PHI. The kernel mediates value inside the account; value leaving it counts as spent. Agent keys at mode 0600 are readable by a same-user process. Shield protects key paths on managed devices; a signing daemon is deferred.

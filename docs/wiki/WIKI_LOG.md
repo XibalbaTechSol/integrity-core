@@ -4648,6 +4648,19 @@ integrity-core consumer wiring (this branch):
   no-actor refusal say so.
 - Entity updated: integrity-sdk.
 
+## 2026-12-28 — Spec/plan consolidation: one spec, one plan
+
+- Root `SPECIFICATION.md` and `IMPLEMENTATION_PLAN.md` are now compatibility
+  redirects (normative home: `docs/SPEC.md`; execution home:
+  `docs/ecosystem/INTEGRITY_ECOSYSTEM_PLAN.md`). Originals preserved under
+  `docs/archive/2026-12/`.
+- `docs/PRODUCTION_READINESS_PLAN.md` archived the same way; its Backbone
+  contract (§5) folded into the ecosystem plan's Authority map.
+- `docs/superpowers/` (13 dated Nov-2026 plans/specs) moved to
+  `docs/archive/2026-11/superpowers/`; unreviewed `bcc-controls-draft.md`
+  moved to `docs/archive/2026-12/design-drafts/`. `PRODUCTION_GAPS.md`
+  remains the single append-only gap register.
+
 ## 2026-12-28 — Ecosystem documentation authority consolidation
 
 - `docs/ecosystem/` is now the single home for cross-product authority:
