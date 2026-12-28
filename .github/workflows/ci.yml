@@ -38,6 +38,13 @@ jobs:
       - run: python3 scripts/check_docs.py
       - run: python3 scripts/wiki_toc.py --check
 
+  pins:
+    name: shared dependency pins
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_pins.py
+
   contracts:
     name: contracts (forge test)
     runs-on: ubuntu-latest
