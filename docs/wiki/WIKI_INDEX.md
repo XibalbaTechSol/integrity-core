@@ -3,7 +3,7 @@
 > Canonical machine-readable catalog for `docs/wiki/`. The landing page is
 > `index.md`; this file lists every article page for linting.
 
-Last updated: 2026-12-18 | Total pages: 34
+Last updated: 2026-12-28 | Total pages: 35
 
 ## Concepts
 
@@ -21,6 +21,7 @@ Last updated: 2026-12-18 | Total pages: 34
 - [Local metrology](concepts/local-metrology.md)
 - [Merkle batching](concepts/merkle-batching.md)
 - [Observability and PHI safety](concepts/observability-vtl.md)
+- [Ontology](concepts/ontology.md)
 - [Memory bridge configuration](concepts/memory-bridge-configuration.md)
 - [Smart BAA](concepts/smart-baa.md)
 - [Telemetry ingestion](concepts/telemetry-ingestion.md)

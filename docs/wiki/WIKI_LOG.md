@@ -4674,3 +4674,10 @@ integrity-core consumer wiring (this branch):
 - Retired name `xibalba-cortex` replaced with `super-cortex` in current-tense
   docs, deploy config, and SDK comments (archive/releases untouched).
 - Entity pages unchanged; `docs/wiki/index.md` authority pointer corrected.
+
+## 2026-12-28 — Ontology concept page
+
+- Added `docs/wiki/concepts/ontology.md`: the shared `xb:` vocabulary
+  package (modules, subject/identity/principal/instance model, guardrail
+  stack, domain modules, v0.8.0 pinning). Linked from README's new
+  Ontology section; index + TOC synced.
