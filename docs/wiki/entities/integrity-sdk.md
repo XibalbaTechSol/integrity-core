@@ -78,6 +78,7 @@ become a self-sovereign, on-chain, reputation-bearing participant.
 - [Shared decision-contract vectors (B2 stage 4, 2026-10-11)](#shared-decision-contract-vectors-b2-stage-4-2026-10-11)
 - [Ontology hook projections (2026-12-14, opt-in extra)](#ontology-hook-projections-2026-12-14-opt-in-extra)
 - [Binding an actor to an existing record (2026-12-25)](#binding-an-actor-to-an-existing-record-2026-12-25)
+- [Ontology v0.8.0 migration (2026-12-28)](#ontology-v0-8-0-migration-2026-12-28)
 
 ## Dependency boundary
 
@@ -531,3 +532,26 @@ preflights that raise `ValueError` before any transaction. `register_onchain` wi
 deploy, bind, sync); `integrity handle`'s no-actor refusal points at the same command.
 Verified: `tests/test_registration_onchain_anvil.py` (upgrade, direct bind +
 idempotency, non-guardian/replace refusals) against the real Deploy.s.sol registry.
+
+## Ontology v0.8.0 migration (2026-12-28)
+
+`integrity-sdk[ontology]`, `bcc_middleware`, and `integrity-oracle/python`
+pin `xibalba-ontology` to tag `v0.8.0` (`abc96056`). Removed v0.7 terms
+(`xb:did`, `xb:withinTenant`, `xb:controls`, `xb:accountOf`,
+`xb:ownedByOperator`, `xb:Operator`, bare state individuals,
+`xb:SubjectId`, `xb:LegacyKeyId`, `xb:MemoryDocument`) have no emission sites
+left in integrity-core: DID identity is `currentDid` + `xb:Identity`
+(`identityDid`, `DidClassSubject`/`DidClassKey`), tenancy is
+`xb:FleetMembership` (`memberOf`, `RegistrationStateRegistered`), and anchor
+states are `AnchorStateAnchored/Pending/Failed`. `erc8004_binding_graph`
+now delegates to the canonical `erc8004_to_graph` (legacy Oracle/API field
+and binding-state aliases normalised in the wrapper; public function and
+`Erc8004BindingInvalid` unchanged). `agent_registration_graph` emits
+`FleetMembership` when a tenant is given; the v0.8 registration shape itself
+no longer asserts a tenant edge. `SubjectIdError` /
+`is_subject` in `integrity_sdk/identity/` are internal SDK API (no ontology
+emission) and are kept. Verified: `integrity-sdk/tests/test_ontology.py`,
+`bcc_middleware/tests/test_ontology_gate.py`,
+`integrity-oracle/python/tests/test_ontology_guard.py` against the tagged
+package locally (the ontology namespace has no deployed endpoint; see the
+ontology repo's `docs/ontology/NAMESPACE.md`).

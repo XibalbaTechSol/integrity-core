@@ -131,7 +131,7 @@ async def register_subject(
         "tenant_id": result.tenant_id,
     }
 
-    # v0.7 identity gate: when a tenant is declared, the subject must project to
+    # v0.8 identity gate: when a tenant is declared, the subject must project to
     # one canonical DID, one display name and exactly that tenant (and nothing
     # else). A tenant-less registration skips the gate rather than inventing one.
     ontology_guard.validate_agent_registration(

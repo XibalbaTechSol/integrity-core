@@ -38,16 +38,16 @@ def _snapshot(agent_id: str, *, granted_class: str = "Execute") -> str:
 @prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
 
 <{agent_id}> a xb:Agent ;
-    xb:did "{agent_id}" ;
-    xb:displayName "hermes" ;
-    xb:withinTenant <{inst}tenant/{TENANT}> .
+    xb:currentDid "{agent_id}"^^xsd:string ;
+    xb:didClass xb:DidClassKey ;
+    xb:displayName "hermes" .
 
 <{inst}tenant/{TENANT}> a xb:Tenant .
 
 <{inst}membership/m1> a xb:FleetMembership ;
     xb:memberAgent <{agent_id}> ;
     xb:memberOf <{inst}tenant/{TENANT}> ;
-    xb:registrationState xb:Registered ;
+    xb:registrationState xb:RegistrationStateRegistered ;
     xb:observedOn "oracle" .
 
 <{inst}authority-grant/g1> a xb:AuthorityGrant ;

@@ -4674,3 +4674,14 @@ integrity-core consumer wiring (this branch):
 - Retired name `xibalba-cortex` replaced with `super-cortex` in current-tense
   docs, deploy config, and SDK comments (archive/releases untouched).
 - Entity pages unchanged; `docs/wiki/index.md` authority pointer corrected.
+
+## 2026-12-28 — Ontology v0.8.0 migration (integrity-core consumers)
+
+- Pinned `xibalba-ontology` to `v0.8.0` in integrity-sdk, bcc_middleware,
+  and integrity-oracle/python (uv locks refreshed; integrity-cli lock
+  refreshed transitively). `scripts/check_pins.py` OK.
+- `integrity_sdk.ontology.erc8004_binding_graph` delegates to canonical
+  `erc8004_to_graph`; `agent_registration_graph` carries tenancy only via
+  `xb:FleetMembership`. BCC gate test snapshot migrated to `currentDid` /
+  `DidClassKey` / `RegistrationStateRegistered`.
+- Entity updated: integrity-sdk.

@@ -37,15 +37,37 @@ def test_agent_registration_conforms_with_tenant():
     assert result.shape == "agent-registration"
 
 
-def test_agent_registration_rejects_missing_tenant_with_reasons():
-    from integrity_sdk.ontology import AgentRegistrationInvalid, validate_agent_registration
+def test_agent_registration_without_tenant_still_conforms_to_shape():
+    # v0.8: the agent-registration shape asserts currentDid + displayName only;
+    # tenancy is FleetMembership (checked by the agent-registered
+    # precondition), not a tenant edge on the agent. Callers that require a
+    # tenant (e.g. the Oracle gate) enforce that at their own layer.
+    from integrity_sdk.ontology import agent_registration_graph, validate_agent_registration
 
-    with pytest.raises(AgentRegistrationInvalid) as caught:
-        validate_agent_registration(
-            {"did": DID, "display_name": "hermes"}, raise_on_fail=True
-        )
-    assert caught.value.reasons
-    assert any("tenant" in reason["message"].lower() for reason in caught.value.reasons)
+    result = validate_agent_registration(
+        {"did": DID, "display_name": "hermes"}, raise_on_fail=True
+    )
+    assert result.conforms, result.messages()
+    graph = agent_registration_graph({"did": DID, "display_name": "hermes"})
+    from xibalba_ontology.namespaces import XB
+
+    assert (None, XB.currentDid, None) in graph
+    assert (None, XB.did, None) not in graph
+    assert (None, XB.withinTenant, None) not in graph
+
+
+def test_agent_registration_with_tenant_emits_canonical_fleet_membership():
+    from integrity_sdk.ontology import agent_registration_graph
+
+    graph = agent_registration_graph(
+        {"did": DID, "display_name": "hermes"}, tenant=TENANT
+    )
+    from xibalba_ontology.namespaces import XB
+
+    assert (None, XB.memberOf, None) in graph
+    assert (None, XB.registrationState, XB.RegistrationStateRegistered) in graph
+    assert (None, XB.withinTenant, None) not in graph
+    assert (None, XB.did, None) not in graph
 
 
 def test_agent_registration_rejects_malformed_did():
