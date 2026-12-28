@@ -21,7 +21,7 @@ When integrity is the mathematical reward, verifiable behavior is no longer an e
 
 ---
 
-## The Four-Repository Ecosystem Topology
+## The Five-Repository Ecosystem Topology
 
 The Integrity Ecosystem aligns autonomous machine behavior with cryptographic and thermodynamic reality across four specialized repositories:
 
@@ -31,6 +31,7 @@ The Integrity Ecosystem aligns autonomous machine behavior with cryptographic an
 | **`super-cortex`** | **🧠 The Navigational Engine** | Neuro-symbolic knowledge graph and active inference engine. Replaces probabilistic text generation with geometric graph traversal (R-GCN + TKGE/TransE), dynamic logit masking, temporal event reification, and domain connectors (Biomedical/MIMIC-IV, FHIR live-feeds, ChEMBL, CMS economic cost friction $\lambda C(e)$). |
 | **`xibalba-shield`** | **🛡️ Cryptographic Topology & Response Governance** | Enforces topological boundary gating, zero-probability unauthorized state spaces, and vendor-neutral response governance across enterprise EDRs (CrowdStrike, Defender) and AI agents (MCP, SOAR). *"The EDR detects and acts; Shield proves who authorized it."* Produces tamper-evident audit ledgers and HIPAA assurance packets. |
 | **`integrity-console`** | **👁️ The Universal Verifiable Operator Window** | Unified presentation and account layer. Visualizes agent graph navigation trajectories, multi-agent DID credentials, AIS score distributions, real-time response approval queues, and cryptographic Merkle verification. |
+| **`pca-os`** | **🏥 Personal Care Agency OS (Nurse Rachel)** | Downstream agency product for licensed personal care agencies (EVV, EHR, CRM, care operations). Consumes the SDK, Shield gating/evidence, and Cortex memory; holds no protocol authority. |
 
 ```mermaid
 flowchart LR

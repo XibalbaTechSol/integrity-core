@@ -36,7 +36,7 @@ https://localhost:9443 {
 		reverse_proxy /healthz 127.0.0.1:8420
 		reverse_proxy /metrics 127.0.0.1:8420
 
-		root * /home/xibalba/Projects/xibalba-cortex/viewer/dist
+		root * /home/xibalba/Projects/super-cortex/viewer/dist
 		try_files {path} /index.html
 		file_server
 	}

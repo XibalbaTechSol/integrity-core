@@ -6,7 +6,6 @@ type: overview
 tags: [overview, control-layer, architecture, policy-packs, ais]
 confidence: high
 source_files:
-  - ECOSYSTEM.md
   - README.md
   - docs/SPEC.md
   - docs/WHITEPAPER.md
@@ -107,7 +106,7 @@ The Integrity Ecosystem aligns autonomous machine behavior across four specializ
 
 - [`docs/SPEC.md`](../SPEC.md) (v1.0.0-draft) is the normative protocol specification.
 - [`docs/WHITEPAPER.md`](../WHITEPAPER.md) (v3.2) is the explanatory whitepaper.
-- [`ECOSYSTEM.md`](../../ECOSYSTEM.md) is the ecosystem authority and product boundary definition.
+- [`docs/ecosystem/ECOSYSTEM.md`](../ecosystem/ECOSYSTEM.md) is the ecosystem authority and product boundary definition. The root `ECOSYSTEM.md` is a compatibility redirect.
 - [`WIKI_SCHEMA.md`](WIKI_SCHEMA.md) defines wiki governance and frontmatter standards.
 
 ---

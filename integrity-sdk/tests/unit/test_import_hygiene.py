@@ -1,6 +1,6 @@
 """Import hygiene: the SDK core must not drag in the connector stack.
 
-docs/EXECUTION_PLAN.md A2: xibalba-shield and xibalba-cortex depend on the SDK
+docs/EXECUTION_PLAN.md A2: xibalba-shield and super-cortex depend on the SDK
 core (canonical bytes, DID/DID file, BCC signing, receipts, packs, hook
 normalization) and must not inherit requests/web3/eth-account/OpenTelemetry/
 MLflow through it. The package `__init__` is lazy (PEP 562), so this also

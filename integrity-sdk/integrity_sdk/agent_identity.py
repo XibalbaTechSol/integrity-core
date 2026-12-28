@@ -1,7 +1,7 @@
 """
 Agent identity resolution: DID -> a display name plus on-chain status, for anything that
 needs to show a human a list of agents (Cortex's Agents view, Shield's device list, the
-dashboard). Shared here rather than duplicated in xibalba-cortex and xibalba-shield (both
+dashboard). Shared here rather than duplicated in super-cortex and xibalba-shield (both
 already depend on this package as a local path dependency) so the three products can't drift
 on what "on-chain" means or which name field wins.
 

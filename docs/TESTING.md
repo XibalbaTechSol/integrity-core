@@ -67,7 +67,7 @@ and `ls integrity-dashboard/e2e/`, corrected 2026-08-13). What actually
 exists: `playwright.config.ts`'s `webServer` boots `npm run dev -- --port
 5189` and waits for it — nothing else. The real backend stack (chain,
 oracle, bcc_middleware, userapi, and — for `/memory` specifically —
-`xibalba-cortex`'s separate `local_api.py`) must be started manually,
+`super-cortex`'s separate server) must be started manually,
 first, by whoever runs the suite. Every spec is written to degrade to a
 real, honest empty state rather than assert fabricated data when a given
 piece of that stack has no seeded activity yet — this is *by design*, not
@@ -88,19 +88,21 @@ docker compose up --build postgres redis opa oracle-backend bcc-middleware usera
 cd integrity-dashboard && npx playwright test
 ```
 
-For specs touching `/memory`, additionally run `xibalba-cortex`'s
-`local_api.py` (a separate repo, not started by any of the above):
+For specs touching `/memory`, additionally run the Super-Cortex server
+(a separate repo, not started by any of the above; formerly
+`xibalba-cortex`, whose `local_api.py` entry point is retired):
 
 ```bash
-cd xibalba-cortex && uv run python -m xibalba_cortex.local_api \
-  --home <a-fresh-empty-profile-dir> --allowed-origin http://127.0.0.1:5189
+cd super-cortex && uv run super-cortex-server
 ```
 
-Point `--home` at a throwaway directory, not a real Hermes profile —
-`xibalba-cortex`'s own background session-capture means even a freshly
-created store won't reliably stay at zero records, so `/memory` specs
-should assert real, non-fabricated counts (e.g. `/^\d+ memories$/`), not a
-literal `0`.
+`super-cortex-server` serves the MCP stdio transport by default; for the
+HTTP/engine backend and its configuration, follow the super-cortex README
+(and its `docs/ENGINE.md`). Point any profile/home directory at a
+throwaway location, not a real Hermes profile — Super-Cortex's own
+background session-capture means even a freshly created store may not
+reliably stay at zero records, so `/memory` specs should assert real,
+non-fabricated counts (e.g. `/^\d+ memories$/`), not a literal `0`.
 
 **Local network only — never live Base Sepolia** for the *oracle-backed*
 data path (`RPC_URL` pointed at local anvil). Note this is a stack-config

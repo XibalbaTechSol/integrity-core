@@ -6,7 +6,7 @@ such as ``integrity_sdk.did`` or ``integrity_sdk.core``, therefore does not
 pull in the network/chain/telemetry stack (requests, web3, eth-account,
 OpenTelemetry, MLflow) -- each name below is imported only on first access.
 
-This is what lets xibalba-shield and xibalba-cortex depend on the SDK core
+This is what lets xibalba-shield and super-cortex depend on the SDK core
 without inheriting the connector dependencies (docs/EXECUTION_PLAN.md, A2),
 and it is what lets modules scheduled for removal (A1) leave without breaking
 ``import integrity_sdk``. ``tests/unit/test_import_hygiene.py`` guards both.
