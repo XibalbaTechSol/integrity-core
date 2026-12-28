@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import tempfile
-from pathlib import Path
 
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
@@ -28,9 +27,6 @@ def in_memory_otel(monkeypatch):
     Configure a local in-memory TracerProvider and patch aos_span._get_tracer
     to return a tracer from it, bypassing the SDK global provider restriction.
     """
-    from opentelemetry.sdk.trace import TracerProvider
-    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
     from opentelemetry import trace as otel_trace
     import integrity_sdk.telemetry.aos_span as aos_module
 
@@ -80,7 +76,7 @@ class TestAosPlanSpan:
         from integrity_sdk.telemetry.aos_span import aos_run_span, aos_plan_span
         thought = "Testing that agent.thought is set on the plan span."
         with aos_run_span("did:integrity:test", "test_run"):
-            with aos_plan_span(thought) as span:
+            with aos_plan_span(thought):
                 pass
 
         spans = in_memory_otel.get_finished_spans()
@@ -92,7 +88,7 @@ class TestAosPlanSpan:
 
     def test_sets_phase_attribute(self, in_memory_otel):
         from integrity_sdk.telemetry.aos_span import aos_plan_span
-        with aos_plan_span("some thought") as span:
+        with aos_plan_span("some thought"):
             pass
         spans = in_memory_otel.get_finished_spans()
         plan_spans = [s for s in spans if s.name == "agent.plan"]
@@ -102,7 +98,7 @@ class TestAosPlanSpan:
 class TestAosActionSpan:
     def test_sets_tool_name(self, in_memory_otel):
         from integrity_sdk.telemetry.aos_span import aos_action_span
-        with aos_action_span("transfer_token", intent_type="payment") as span:
+        with aos_action_span("transfer_token", intent_type="payment"):
             pass
         spans = in_memory_otel.get_finished_spans()
         action_spans = [s for s in spans if s.name == "agent.execute_tool"]

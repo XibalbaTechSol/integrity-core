@@ -17,7 +17,6 @@ import httpx
 import pytest
 
 import app.pack_policy as pack_policy_module
-from app.clinical_allowlist import ClinicalAllowlist
 from app.config import Settings
 from app.pack_policy import CLINICAL_INTENT_TYPES, EVENT_CLASS, PackPolicy, PackPolicyError, requires_baa
 from integrity_sdk.core.opa import POLICY_ID_PREFIX

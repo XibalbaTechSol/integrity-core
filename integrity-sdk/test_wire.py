@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 from integrity_sdk.did import Keypair
 from integrity_sdk import bcc
+import requests
 
 pem_path = Path("/home/xibalba/.integrity-cli/identity/xibalba.pem")
 doc_path = Path("/home/xibalba/.integrity-cli/identity/xibalba.document.json")
@@ -42,7 +43,6 @@ signature = "0x" + keypair.sign(c_bytes).hex()
 payload = {**signable, "signature": signature}
 
 # Method 1: Let requests serialize (default)
-import requests
 resp1 = requests.post("http://localhost:8080/v1/telemetry/ingest", json=payload, timeout=10)
 print(f"\nMethod 1 (requests json=): {resp1.status_code} {resp1.text[:200]}")
 

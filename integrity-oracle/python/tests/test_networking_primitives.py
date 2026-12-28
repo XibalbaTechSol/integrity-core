@@ -1,18 +1,14 @@
-import asyncio
 import logging
 import pytest
-from uuid import uuid4
 from starlette.applications import Starlette
-from starlette.responses import JSONResponse, Response
+from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.testclient import TestClient
 
 from integrity_oracle.ratelimit import RateLimiter, connect_redis, LOCAL_SWEEP_THRESHOLD
 from integrity_oracle.stream import (
     EventBroadcaster,
-    TelemetryStreamEvent,
     OtelSpanStreamEvent,
-    AisUpdateStreamEvent,
     event_agent_id,
     to_sse_payload,
 )

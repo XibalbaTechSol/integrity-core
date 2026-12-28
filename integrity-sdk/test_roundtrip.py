@@ -8,6 +8,8 @@ from integrity_sdk.did import Keypair
 from integrity_sdk.client import IntegrityClient
 from integrity_sdk.telemetry.tracing import trace_run
 from integrity_sdk import bcc
+from integrity_sdk.telemetry import derive
+import requests
 
 pem_path = Path("/home/xibalba/.integrity-cli/identity/xibalba.pem")
 doc_path = Path("/home/xibalba/.integrity-cli/identity/xibalba.document.json")
@@ -28,7 +30,7 @@ transcript_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/home/xibalb
 
 # Use only the first 5 lines to keep the payload small but representative
 with open(transcript_path, "r") as f:
-    lines = [l for l in f.readlines() if l.strip()][:5]
+    lines = [item for item in f.readlines() if item.strip()][:5]
 
 print(f"Using {len(lines)} transcript lines")
 
@@ -42,7 +44,6 @@ with trace_run("Antigravity Session", run_type="chain", client=client) as run:
             step_run_ctx.set_outputs({"content": entry.get("content", ""), "tool_calls": entry.get("tool_calls", [])})
 
 # Now manually do what flush_telemetry does, but dump the canonical bytes
-from integrity_sdk.telemetry import derive
 batch = client._batcher.get_batch_and_clear()
 trace_runs = client._trace_runs
 client._trace_runs = []
@@ -71,7 +72,6 @@ print(f"Wrote {len(c_bytes)} bytes to /tmp/client_canonical.json")
 signature = "0x" + keypair.sign(c_bytes).hex()
 
 # Send via requests (which re-serializes)
-import requests
 payload = {**signable, "signature": signature}
 
 # Also dump what requests will actually send

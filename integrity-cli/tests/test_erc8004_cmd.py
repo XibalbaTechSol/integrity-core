@@ -67,7 +67,7 @@ def test_erc8004_card_generates_two_way_did_backlink_and_caip10():
 
 def test_erc8004_link_and_status_cli(monkeypatch):
     assert runner.invoke(app, ["identity", "new"]).exit_code == 0
-    did = identity.did_document("default")["id"]
+    identity.did_document("default")["id"]
     actor = "0x" + "55" * 20
 
     def fake_link(oracle_url, agent_did, *, chain_id, identity_registry_address, agent_token_id, timeout=30.0):

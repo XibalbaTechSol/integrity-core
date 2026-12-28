@@ -74,47 +74,75 @@ def convert(md: str) -> tuple[str, list[str]]:
     while i < len(lines):
         line = lines[i]
         if line.startswith("```"):
-            flush_paragraph(); flush_list()
+            flush_paragraph()
+            flush_list()
             lang = html.escape(line[3:].strip())
             code: list[str] = []
             i += 1
             while i < len(lines) and not lines[i].startswith("```"):
-                code.append(lines[i]); i += 1
+                code.append(lines[i])
+                i += 1
             code_text = "\n".join(code)
             out.append(f'<pre class="code" data-lang="{lang}">{html.escape(code_text)}</pre>')
             i += 1
             continue
         if is_table_row(line):
-            flush_paragraph(); flush_list()
-            rows = [line]; i += 1
+            flush_paragraph()
+            flush_list()
+            rows = [line]
+            i += 1
             while i < len(lines) and is_table_row(lines[i]):
-                rows.append(lines[i]); i += 1
-            out.append(table_html(rows)); continue
+                rows.append(lines[i])
+                i += 1
+            out.append(table_html(rows))
+            continue
         m = re.match(r"^(#{1,6})\s+(.*)$", line)
         if m:
-            flush_paragraph(); flush_list()
-            level = len(m.group(1)); title = m.group(2).strip()
+            flush_paragraph()
+            flush_list()
+            level = len(m.group(1))
+            title = m.group(2).strip()
             headings.append(title)
             anchor = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
             out.append(f'<h{level} id="{anchor}">{inline(html.escape(title))}</h{level}>')
-            i += 1; continue
+            i += 1
+            continue
         if re.match(r"^---+$", line.strip()):
-            flush_paragraph(); flush_list(); out.append("<hr>"); i += 1; continue
+            flush_paragraph()
+            flush_list()
+            out.append("<hr>")
+            i += 1
+            continue
         if line.startswith(">"):
-            flush_paragraph(); flush_list()
+            flush_paragraph()
+            flush_list()
             quote: list[str] = []
             while i < len(lines) and lines[i].startswith(">"):
-                quote.append(lines[i][1:].strip()); i += 1
-            out.append(f'<blockquote>{inline(html.escape(" ".join(quote)))}</blockquote>'); continue
+                quote.append(lines[i][1:].strip())
+                i += 1
+            out.append(f'<blockquote>{inline(html.escape(" ".join(quote)))}</blockquote>')
+            continue
         lm = re.match(r"^\s*[-*]\s+(.*)$", line)
         if lm:
-            flush_paragraph(); list_items.append(inline(html.escape(lm.group(1)))); i += 1; continue
+            flush_paragraph()
+            list_items.append(inline(html.escape(lm.group(1))))
+            i += 1
+            continue
         if not line.strip():
-            flush_paragraph(); flush_list(); i += 1; continue
+            flush_paragraph()
+            flush_list()
+            i += 1
+            continue
         if re.match(r"^\[\^[^]]+\]:", line):
-            flush_paragraph(); flush_list(); out.append(f'<p class="footnote">{inline(html.escape(line))}</p>'); i += 1; continue
-        paragraph.append(line); i += 1
-    flush_paragraph(); flush_list()
+            flush_paragraph()
+            flush_list()
+            out.append(f'<p class="footnote">{inline(html.escape(line))}</p>')
+            i += 1
+            continue
+        paragraph.append(line)
+        i += 1
+    flush_paragraph()
+    flush_list()
     return "\n".join(out), headings
 
 

@@ -128,11 +128,11 @@ def post_to_moltbook(title, content, signature_hex, did, api_key):
     )
     
     try:
-        print(f"[system] Connecting to Moltbook API...")
+        print("[system] Connecting to Moltbook API...")
         with urllib.request.urlopen(req) as response:
             res_body = response.read().decode("utf-8")
             res_data = json.loads(res_body)
-            print(f"[success] Post successfully published to Moltbook!")
+            print("[success] Post successfully published to Moltbook!")
             print(f"Response: {res_data}")
             return res_data
     except Exception as e:

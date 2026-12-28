@@ -30,13 +30,6 @@ import time
 from pathlib import Path
 from typing import Optional, Tuple
 
-import base58
-from cryptography.hazmat.primitives.asymmetric.ed25519 import (
-    Ed25519PrivateKey,
-    Ed25519PublicKey,
-)
-from cryptography.hazmat.primitives import serialization
-from cryptography.exceptions import InvalidSignature
 
 from .crypto.suites import (
     DEFAULT_SUITE_ID,
@@ -48,7 +41,6 @@ from .crypto.suites import (
     get_suite,
     load_private_key_from_pem,
     suite_for_private_key,
-    verify_with_multibase,
 )
 
 import hashlib

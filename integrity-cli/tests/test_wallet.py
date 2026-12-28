@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from integrity_cli import identity, wallet
+from integrity_cli import wallet
 
 
 @pytest.fixture(autouse=True)

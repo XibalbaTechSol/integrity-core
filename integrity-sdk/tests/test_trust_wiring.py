@@ -18,12 +18,10 @@ moves SDK onboarding over, so this test binds its agent through `AgentRegistry` 
 
 from __future__ import annotations
 
-import json
 
 import pytest
 from eth_utils import keccak
 from eth_account import Account
-from web3 import Web3
 from web3.exceptions import ContractCustomError
 
 import v3_onchain
@@ -174,7 +172,7 @@ def test_failing_checkpoint_freezes_a_v3_bound_agent(trust, deployed_chain):
 
 def test_checkpoint_for_an_unbound_agent_is_rejected(trust, deployed_chain):
     """AISRegistry fails closed once an AgentRegistry is wired: no scores for unbound addresses."""
-    w3 = deployed_chain["w3"]
+    deployed_chain["w3"]
     funder = deployed_chain["funder"]
     stranger = Account.create().address
     fn = trust["AISRegistry"].functions.postCheckpoint(stranger, 9000, 1, b"\x22" * 32, 0)

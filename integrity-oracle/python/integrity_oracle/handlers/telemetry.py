@@ -2,18 +2,16 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from integrity_oracle.crypto import verify_did_signature
 from integrity_oracle.db import (
     agent_cost_usage,
     agent_token_usage,
-    count_ais_axis_zeroes,
     get_agent,
     get_otel_spans_for_trace,
     get_recent_root_spans,
@@ -24,11 +22,9 @@ from integrity_oracle.db import (
     recent_otel_logs,
 )
 from integrity_oracle.phi import (
-    PhiBackstopMode,
     PhiBackstopRejected,
     apply_backstop,
     scan_json_value,
-    scan_text,
 )
 from integrity_oracle.trace_tree import build_tree
 from integrity_oracle.state import AppState, get_state
@@ -67,7 +63,7 @@ async def ingest_telemetry(
     scan_json_value(req.data, hits)
     mode = state.config.phi_backstop_mode
     try:
-        phi_flags = apply_backstop(mode, hits)
+        apply_backstop(mode, hits)
     except PhiBackstopRejected as e:
         raise HTTPException(
             status_code=400,
@@ -158,7 +154,7 @@ async def get_agent_events(
     state: AppState = Depends(get_state),
 ) -> dict[str, Any]:
     logs = await recent_otel_logs(state.db_pool, did, limit)
-    return {"did": did, "events": [l.to_dict() for l in logs]}
+    return {"did": did, "events": [item.to_dict() for item in logs]}
 
 
 @router.get("/api/v1/traces/recent")

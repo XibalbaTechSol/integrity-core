@@ -31,7 +31,7 @@ Implements:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 import math
 from typing import Dict, Iterable, Mapping, Optional, Sequence, Set, Tuple

@@ -17,23 +17,18 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from eth_account import Account
 
-from integrity_oracle.chain import AgentRecord, PrimitiveSet
 from integrity_oracle.kyc import (
     OPEN_SOURCE_ASSURANCE_PROFILE,
     IncompleteChecksError,
-    InvalidSubjectReferenceError,
-    InvalidValidityError,
     KycChecks,
     KycReceipt,
     NonceMismatchError,
-    UnsupportedProfileError,
     receipt_message,
     verify_receipt,
 )
 from integrity_oracle.offchain_registration import (
     DID_PREFIX,
     DidKeyMismatchError,
-    MalformedDidError,
     StaleError,
     signing_message,
     verify_proof,
@@ -49,10 +44,8 @@ from integrity_oracle.onchain_registration import (
 )
 from integrity_oracle.reconciliation import (
     ShieldObsRecord,
-    WitnessSummary,
     compute_coverage_ratio_and_basis,
     evaluate_shield_witness,
-    witness_query_since,
 )
 from integrity_oracle.verification import (
     TXT_PREFIX,
@@ -63,7 +56,6 @@ from integrity_oracle.verification import (
     effective_tier,
     expected_txt_record,
     github_subject,
-    parse_dev_overrides,
     revocation_message,
     validate_domain,
     validate_github_login,

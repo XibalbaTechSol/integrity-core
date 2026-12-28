@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-from typing import Any, AsyncGenerator
+from typing import AsyncGenerator
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
 from integrity_oracle.state import AppState, get_state
@@ -34,7 +34,7 @@ async def event_generator(
                 yield f"data: {json.dumps(msg)}\n\n"
             except asyncio.TimeoutError:
                 # Send keepalive ping
-                yield f": keepalive\n\n"
+                yield ": keepalive\n\n"
     except asyncio.CancelledError:
         pass
     finally:

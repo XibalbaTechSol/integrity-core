@@ -16,19 +16,21 @@ itself signed, not one the protocol signed on its behalf.
 """
 
 from __future__ import annotations
-
 import json
 import os
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
-
 from eth_account.signers.local import LocalAccount
 from eth_utils import keccak
 from web3 import Web3
 from web3.contract import Contract
 from web3.exceptions import BadFunctionCallOutput, ContractCustomError
+from datetime import datetime
+import time
+
+
 
 _ABIS_DIR = Path(__file__).resolve().parent / "abis"
 
@@ -106,8 +108,6 @@ def load_deployments(path: str) -> dict:
     return json.loads(p.read_text())
 
 
-import json
-from datetime import datetime
 
 def _wait(w3: Web3, tx_hash: bytes, *, action: str):
     receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
@@ -139,7 +139,6 @@ def _wait(w3: Web3, tx_hash: bytes, *, action: str):
     return receipt
 
 
-import time
 
 
 def _send_signed(w3: Web3, signer: LocalAccount, build_tx, *, action: str, max_attempts: int = 3):

@@ -188,7 +188,6 @@ def init_subject(
 
 
 def _record_and_key(role: KeyRole, kid: str, now: int) -> tuple[KeyRecord, Keypair]:
-    from integrity_sdk.identity import new_key
 
     return new_key(role, kid=kid, now=now)
 
