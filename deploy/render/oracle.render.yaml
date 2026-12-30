@@ -11,7 +11,14 @@ services:
     region: oregon            # closest to the Supabase project (us-west-1)
     dockerfilePath: ./integrity-oracle/Dockerfile.render
     dockerContext: .
-    healthCheckPath: /healthz
+    # No healthCheckPath on free plan: Render's HTTP health probes count as
+    # inbound traffic and keep the instance awake 24/7, burning the shared
+    # 750 free instance-hours/month until Render suspends every free service
+    # in the workspace (observed 2026-12-29: oracle/BCC/Cortex/Shield 503
+    # "Service Suspended", console without HTTP health check unaffected).
+    # Without it Render falls back to TCP port checks for deploy gating and
+    # the service spins down after 15 min idle (clients re-queue; cold wake
+    # ~1 min). See docs/operations/oracle-on-render-free.md.
     autoDeploy: true          # operator choice 2026-11-12: every merge to main deploys
     envVars:
       - key: DATABASE_URL     # Supabase SESSION pooler (port 5432), role oracle_app. Set in the dashboard.
