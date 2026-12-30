@@ -20,7 +20,7 @@ def test_settings_refuses_plaintext_public_endpoints(kwargs):
 def test_settings_allows_internal_and_https():
     Settings(opa_url="http://opa:8181", oracle_url="http://oracle-backend:8080",
              rpc_url="https://sepolia.base.org")
-    Settings(oracle_url="https://integrity-oracle.onrender.com")
+    Settings(oracle_url="https://integrity-oracle-7klo.onrender.com")
 
 
 def test_cors_wildcard_refused_in_production(monkeypatch):

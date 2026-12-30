@@ -90,7 +90,7 @@ flowchart TD
 - [x] **Developer Policy Packs (`integrity.pack/1`):** Complete signed policy pack system (`packs/base`, `packs/bcc`, `packs/hipaa`) with Ed25519 hash-bound manifests.
 - [x] **Dual Policy Engine:** High-performance pre-execution evaluation supporting both dedicated local OPA and in-process WASM engine (latency unbenchmarked).
 - [x] **Supabase State Migration:** Phases 0–6 completed, establishing unified, pilot cloud persistence with TimescaleDB compatibility shim.
-- [x] **Oracle Deployment on Render:** Live at [`https://integrity-oracle.onrender.com`](https://integrity-oracle.onrender.com) with automated health probes and OTel telemetry ingestion.
+- [x] **Oracle Deployment on Render:** Live at [`https://integrity-oracle-7klo.onrender.com`](https://integrity-oracle-7klo.onrender.com) with automated health probes and OTel telemetry ingestion.
 - [x] **Sovereign Identity Primitives:** `SovereignAgent`, `XibalbaAgentRegistry`, `StateAnchor`, `AgentPrimitivesFactory`, and `AgentAuthorityResolver` fully verified in Foundry suite (209/209 passing).
 - [ ] **Mainnet Readiness (ADR-0002):** Deployment of multi-sig governance roles, automated slasher escalation, and Base Mainnet contract verification.
 
@@ -110,7 +110,7 @@ flowchart TD
 
 ### 4. `integrity-console` (Universal Operator Window)
 - [x] **Standalone Presentation Layer:** Cleanly decoupled from `integrity-core` into an independent repository for enterprise deployment flexibility.
-- [x] **Production Operator Portal:** Live at [`https://integrity-console-test.onrender.com`](https://integrity-console-test.onrender.com).
+- [x] **Production Operator Portal:** Live at [`https://integrity-console-test-d8q0.onrender.com`](https://integrity-console-test-d8q0.onrender.com).
 - [x] **Visual Graph Traversal:** Interactive rendering of agent navigation trajectories, active reasoning graphs, and memory associations.
 - [x] **Verifiable Audit Explorer:** Real-time inspection of multi-agent DID credentials, AIS distributions, and Merkle proof trees.
 
@@ -120,8 +120,8 @@ flowchart TD
 
 | Component | Production Cloud Endpoint | Local Development Endpoint |
 |---|---|---|
-| **Integrity Oracle** | [`https://integrity-oracle.onrender.com`](https://integrity-oracle.onrender.com) | `http://localhost:8080` |
+| **Integrity Oracle** | [`https://integrity-oracle-7klo.onrender.com`](https://integrity-oracle-7klo.onrender.com) | `http://localhost:8080` |
 | **BCC Middleware** | Internal Render Service | `http://localhost:8000` |
 | **Super-Cortex** | [`https://cortex-managed-pilot.onrender.com`](https://cortex-managed-pilot.onrender.com) | `http://localhost:9443` |
 | **Xibalba Shield** | [`https://xibalba-shield.onrender.com`](https://xibalba-shield.onrender.com) | `http://localhost:9444` |
-| **Integrity Console** | [`https://integrity-console-test.onrender.com`](https://integrity-console-test.onrender.com) | `http://localhost:5173` |
+| **Integrity Console** | [`https://integrity-console-test-d8q0.onrender.com`](https://integrity-console-test-d8q0.onrender.com) | `http://localhost:5173` |

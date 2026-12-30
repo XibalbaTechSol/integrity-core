@@ -102,7 +102,7 @@ The [Integrity Oracle](../entities/integrity-oracle.md) never trusts client-supp
 
 ```mermaid
 flowchart LR
-    Agent["Autonomous Agent<br/>(SDK / CLI)"] -->|"signed POST /v1/telemetry/ingest<br/>(otel_spans + derived_signals)"| Oracle["Integrity Oracle<br/>(https://integrity-oracle.onrender.com)"]
+    Agent["Autonomous Agent<br/>(SDK / CLI)"] -->|"signed POST /v1/telemetry/ingest<br/>(otel_spans + derived_signals)"| Oracle["Integrity Oracle<br/>(https://integrity-oracle-7klo.onrender.com)"]
     Oracle -->|"Re-derive admissible inputs<br/>(fail-closed if evidence absent)"| Recompute["Deterministic Recomputation<br/>S_entropy · S_grounding · S_sacrifice · S_compliance"]
     Recompute --> Formula["AIS = Π(S^w) · ZK_boost<br/>(scoring-core geometric model)"]
     ZK["ZK boost: RETIRED<br/>(always 1.0)"] -.-> Formula

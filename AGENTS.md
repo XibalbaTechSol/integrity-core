@@ -52,8 +52,8 @@ When validating anything associated with the Integrity Protocol, validate the
 deployed/cloud version first. A localhost result does not prove deployed
 behavior. Discover the current deployed URL from the service/deployment
 configuration; current known targets include Oracle
-<https://integrity-oracle.onrender.com> and BCC
-<https://bcc-middleware.onrender.com>. Unit and package suites still run
+<https://integrity-oracle-7klo.onrender.com> and BCC
+<https://bcc-middleware-nb45.onrender.com>. Unit and package suites still run
 locally, but live-stack and deployed-behavior validation defaults to the cloud
 deployment.
 

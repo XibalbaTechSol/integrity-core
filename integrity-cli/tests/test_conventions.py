@@ -80,7 +80,7 @@ def test_default_then_file_then_profile_then_env(monkeypatch):
 
 def test_profile_sets_rpc_deployments_and_oracle_together():
     config.set_network("base-sepolia")
-    assert config.get_config_value("ORACLE_URL") == "https://integrity-oracle.onrender.com"
+    assert config.get_config_value("ORACLE_URL") == "https://integrity-oracle-7klo.onrender.com"
     assert config.get_config_value("DEPLOYMENTS_FILE").endswith("deployments.baseSepolia.json")
     # A real network refuses placeholder tokens: the profile is not ENVIRONMENT=local.
     assert config.get_config_value("ENVIRONMENT") != "local"
