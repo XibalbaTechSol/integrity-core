@@ -28,7 +28,7 @@ source_files:
 
 This page is the end-to-end reference for how an agent's behavior becomes a
 stored, scored `telemetry_events` row in the [Integrity Oracle](../entities/integrity-oracle.md)
-(hosted as a pilot/testnet deployment on Render at [`https://integrity-oracle.onrender.com`](https://integrity-oracle.onrender.com))
+(hosted as a pilot/testnet deployment on Render at [`https://integrity-oracle-7klo.onrender.com`](https://integrity-oracle-7klo.onrender.com))
 — from the SDK call that captures one inference, through batching, signing,
 the oracle's ordered request pipeline, to the [AIS](ais.md) formula reading
 the result. It ties together three pages that each own one deep-dive slice:

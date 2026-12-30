@@ -25,7 +25,7 @@ def test_bearer_token_refused_over_plaintext_public(monkeypatch):
 
 def test_localhost_and_https_allowed():
     IntegrityClient(base_url="http://localhost:8080")
-    IntegrityClient(base_url="https://integrity-oracle.onrender.com")
+    IntegrityClient(base_url="https://integrity-oracle-7klo.onrender.com")
 
 
 def test_redact_rpc_url_with_provider_key():

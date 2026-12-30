@@ -4692,3 +4692,21 @@ integrity-core consumer wiring (this branch):
   `xb:FleetMembership`. BCC gate test snapshot migrated to `currentDid` /
   `DidClassKey` / `RegistrationStateRegistered`.
 - Entity updated: integrity-sdk.
+
+## 2026-12-30 — Render workspace move: new hostnames
+
+- Render workspace moved from `tea-d5ervcruibrs738um4jg` to
+  `tea-dcq9h188v5cc738frfq0`. Old services in the previous workspace were
+  left suspended.
+- New deployed hostnames:
+  - Integrity Oracle: `https://integrity-oracle-7klo.onrender.com`
+    (was `https://integrity-oracle.onrender.com`)
+  - BCC Middleware: `https://bcc-middleware-nb45.onrender.com`
+    (was `https://bcc-middleware.onrender.com`)
+  - Integrity Console: `https://integrity-console-test-d8q0.onrender.com`
+    (was `https://integrity-console-test.onrender.com`)
+  - Integrity UserAPI: `https://integrity-userapi-test-qdaz.onrender.com`
+    (was `https://integrity-userapi-test.onrender.com`)
+- Updated the CLI base-sepolia `ORACLE_URL` default and the transport-security
+  fixtures to the new Oracle host; Super-Cortex and Xibalba Shield hosts were
+  not moved and are unchanged.

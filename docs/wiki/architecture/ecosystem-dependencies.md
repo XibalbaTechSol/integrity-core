@@ -33,10 +33,10 @@ The machine economy requires that autonomous AI agents operate under determinist
 
 | Repository | Role | Paradigm & Function | Pilot Deployment |
 |---|---|---|---|
-| **`integrity-core`** | **🦴 The Physics Engine & AI Agent Control Layer** | Implements the Autonomous Integrity Score (AIS) as the deterministic reinforcement learning reward function ($R_{\text{total}} = R_{\text{task}} + \lambda \cdot \text{AIS}$). Governs on-chain DIDs, [Policy Packs](../entities/policy-packs.md), Behavioral Commitment Chains ([BCC](../concepts/bcc.md)), Merkle state anchoring, and the [Integrity Oracle](../entities/integrity-oracle.md). | Oracle: [`https://integrity-oracle.onrender.com`](https://integrity-oracle.onrender.com) |
+| **`integrity-core`** | **🦴 The Physics Engine & AI Agent Control Layer** | Implements the Autonomous Integrity Score (AIS) as the deterministic reinforcement learning reward function ($R_{\text{total}} = R_{\text{task}} + \lambda \cdot \text{AIS}$). Governs on-chain DIDs, [Policy Packs](../entities/policy-packs.md), Behavioral Commitment Chains ([BCC](../concepts/bcc.md)), Merkle state anchoring, and the [Integrity Oracle](../entities/integrity-oracle.md). | Oracle: [`https://integrity-oracle-7klo.onrender.com`](https://integrity-oracle-7klo.onrender.com) |
 | **`super-cortex`** | **🧠 The Navigational Engine** | Neuro-symbolic knowledge graph and active inference engine. Replaces probabilistic next-token generation with geometric graph traversal (R-GCN + TKGE/TransE), dynamic logit masking, temporal event reification, and domain connectors (Biomedical/MIMIC-IV, FHIR live-feeds, ChEMBL, CMS cost friction). | Managed Pilot: [`https://cortex-managed-pilot.onrender.com`](https://cortex-managed-pilot.onrender.com) |
 | **`xibalba-shield`** | **🛡️ Cryptographic Topology & Response Governance** | Enforces deny-by-default boundary gating and vendor-neutral response governance across enterprise EDRs (CrowdStrike, Microsoft Defender) and AI agents (MCP, SOAR). *"The EDR detects and acts; Shield proves who authorized it."* Produces signed action receipts and tamper-evident audit ledgers. | Cloud Console: [`https://xibalba-shield.onrender.com`](https://xibalba-shield.onrender.com) |
-| **`integrity-console`** | **👁️ The Universal Verifiable Operator Window** | Unified presentation and account layer (housing `integrity-dashboard` and `integrity-userapi`). Visualizes agent graph navigation trajectories, multi-agent DID credentials, AIS score distributions, real-time response approval queues, and cryptographic Merkle verification proofs. | Operator Window: [`https://integrity-console-test.onrender.com`](https://integrity-console-test.onrender.com) |
+| **`integrity-console`** | **👁️ The Universal Verifiable Operator Window** | Unified presentation and account layer (housing `integrity-dashboard` and `integrity-userapi`). Visualizes agent graph navigation trajectories, multi-agent DID credentials, AIS score distributions, real-time response approval queues, and cryptographic Merkle verification proofs. | Operator Window: [`https://integrity-console-test-d8q0.onrender.com`](https://integrity-console-test-d8q0.onrender.com) |
 
 ---
 
@@ -112,11 +112,11 @@ Hosted surfaces are pilot/testnet deployments on Render backed by Supabase; they
   - Health Endpoint: `/healthz`
   - Function: Multi-tenant managed knowledge graph, active inference API, and structured data imports.
 - **Integrity Oracle:**
-  - Production URL: [`https://integrity-oracle.onrender.com`](https://integrity-oracle.onrender.com)
+  - Production URL: [`https://integrity-oracle-7klo.onrender.com`](https://integrity-oracle-7klo.onrender.com)
   - Health Endpoint: `/v1/health`
   - Function: Ingests OTel spans, validates admissible evidence, computes the deterministic AIS score, and anchors state.
 - **Integrity Console:**
-  - Production URL: [`https://integrity-console-test.onrender.com`](https://integrity-console-test.onrender.com)
+  - Production URL: [`https://integrity-console-test-d8q0.onrender.com`](https://integrity-console-test-d8q0.onrender.com)
   - Function: Single-pane operator portal, interactive wiki browser, and multi-agent credentials management.
 
 ---
