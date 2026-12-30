@@ -321,7 +321,7 @@ from integrity_sdk.did import load_or_create_did
 from integrity_sdk.registration_offchain import register_offchain
 
 did, keypair, _ = load_or_create_did("my-agent")
-reg = register_offchain("https://integrity-oracle.onrender.com", did, keypair, handle="my.agent")
+reg = register_offchain("https://integrity-oracle-7klo.onrender.com", did, keypair, handle="my.agent")
 ```
 
 Registration v3 is gasless and off-chain by default: the agent signs with its own Ed25519

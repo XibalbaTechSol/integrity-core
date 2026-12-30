@@ -61,7 +61,7 @@ NETWORK_PROFILES: dict[str, dict[str, str]] = {
         "ENVIRONMENT": "local",
     },
     "base-sepolia": {
-        "ORACLE_URL": "https://integrity-oracle.onrender.com",
+        "ORACLE_URL": "https://integrity-oracle-7klo.onrender.com",
         # Public read-only endpoint. For writes or heavier reads, override RPC_URL (env or flag)
         # with a keyed provider; never put that key in this file.
         "RPC_URL": "https://sepolia.base.org",

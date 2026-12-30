@@ -62,7 +62,7 @@ The Integrity Protocol substrate provides deterministic identity, behavioral com
 
 ## How ComplianceGate Operates
 
-Each agent's `ComplianceGate` contract declares its regulated vertical (`None` | `Healthcare`) and exposes an authoritative view method called by the [Integrity Oracle](../entities/integrity-oracle.md) and [Integrity Console](https://integrity-console-test.onrender.com):
+Each agent's `ComplianceGate` contract declares its regulated vertical (`None` | `Healthcare`) and exposes an authoritative view method called by the [Integrity Oracle](../entities/integrity-oracle.md) and [Integrity Console](https://integrity-console-test-d8q0.onrender.com):
 
 ```solidity
 function isHealthcareCompliant(address coveredEntity) external view returns (bool);
