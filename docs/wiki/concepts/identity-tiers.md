@@ -23,6 +23,12 @@ authoritative; upper layers are projections and can never override them.
 | 2 | Confined actor | `SovereignAgent` + primitive contracts | Policy-confined execution: BCC pre-execution gating, custody/spend limits, Shield containment enforced in code |
 | 3 | Public passport | Canonical ERC-8004 Identity Registry record | Discovery, `agentWallet`, reputation/feedback portability, payments surface — a verified projection of Tier 1 |
 
+## Table of contents
+
+- [Invariants](#invariants)
+- [Not the verification ladder](#not-the-verification-ladder)
+- [Worked example (2026-12-29)](#worked-example-2026-12-29)
+
 ## Invariants
 
 - **ERC-8004 never replaces the DID.** The Oracle stores only a verified

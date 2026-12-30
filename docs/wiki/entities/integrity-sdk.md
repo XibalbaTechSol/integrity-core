@@ -65,6 +65,7 @@ become a self-sovereign, on-chain, reputation-bearing participant.
 - [Telemetry integrations and privacy defaults, 2026-09-15](#telemetry-integrations-and-privacy-defaults-2026-09-15)
 - [PHI/PII redaction](#phi-pii-redaction)
 - [Also](#also)
+- [ERC-8004 public passport bridge](#erc-8004-public-passport-bridge)
 - [Shared Billing Gateway (billing/, added 2026-11-13)](#shared-billing-gateway-billing-added-2026-11-13)
 - [MCP server deprecation (removed in e1bf9ff3)](#mcp-server-deprecation-removed-in-e1bf9ff3)
 - [Harness-neutral runtime (agentruntime.py, added 2026-09-14)](#harness-neutral-runtime-agentruntime-py-added-2026-09-14)
