@@ -4692,3 +4692,10 @@ integrity-core consumer wiring (this branch):
   `xb:FleetMembership`. BCC gate test snapshot migrated to `currentDid` /
   `DidClassKey` / `RegistrationStateRegistered`.
 - Entity updated: integrity-sdk.
+
+## 2026-12-29 — Identity tiers concept added; surfaces aligned
+
+- New concept [Identity tiers](concepts/identity-tiers.md): sovereign DID (source of truth) → confined SovereignAgent actor → canonical ERC-8004 public passport, explicitly separated from the verification/AIS-ceiling ladder in [identity ceiling](concepts/identity-ceiling.md).
+- README gained an Identity (Three Tiers) section; integrity-sdk entity page links the ERC-8004 bridge; index count 35 → 36.
+- Same presentation added to super-cortex README, Shield landing, and the public XibalbaTechSol landing page.
+- Ground truth checked on-chain 2026-12-29: Xibalba agentId 84532:11887 (canonical Base Sepolia registry), Safe-owned, bridge-shaped registration document (sha256 41bcea34…b008). Oracle binding row pending deployed Oracle restoration.

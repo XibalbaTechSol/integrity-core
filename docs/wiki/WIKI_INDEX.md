@@ -3,7 +3,7 @@
 > Canonical machine-readable catalog for `docs/wiki/`. The landing page is
 > `index.md`; this file lists every article page for linting.
 
-Last updated: 2026-12-28 | Total pages: 35
+Last updated: 2026-12-29 | Total pages: 36
 
 ## Concepts
 
@@ -18,6 +18,7 @@ Last updated: 2026-12-28 | Total pages: 35
 - [Decentralized Identifier](concepts/did.md)
 - [Foundational primitives](concepts/foundational-primitives.md)
 - [Identity ceiling](concepts/identity-ceiling.md)
+- [Identity tiers (stack)](concepts/identity-tiers.md)
 - [Local metrology](concepts/local-metrology.md)
 - [Merkle batching](concepts/merkle-batching.md)
 - [Observability and PHI safety](concepts/observability-vtl.md)

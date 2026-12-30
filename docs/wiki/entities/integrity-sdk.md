@@ -275,6 +275,14 @@ Related: [Telemetry Ingestion Pipeline](../concepts/telemetry-ingestion.md),
 [BCC](../concepts/bcc.md), [AIS](../concepts/ais.md),
 [integrity-cli](integrity-cli.md), [AIS API — Versioned Wire Spec](../concepts/ais-api-spec.md).
 
+## ERC-8004 public passport bridge
+
+`integrity_sdk/erc8004.py` builds Tier-3 passport documents (DID backlink +
+CAIP-10 registrations), resolves the confined `SovereignAgent` actor for
+`agentWallet`, and links/unlinks the verified Oracle projection
+(`POST/GET /v1/agent/{did}/erc8004`). See [identity tiers](../concepts/identity-tiers.md);
+the native-conformance gap is tracked in PRODUCTION_GAPS §28, not hidden.
+
 ## Shared Billing Gateway (`billing/`, added 2026-11-13)
 
 `integrity_sdk.billing` (`stripe_gateway.py`, `ledger.py`) defines the canonical, cross-ecosystem Stripe integration primitives shared between Xibalba Shield and Super-Cortex:
