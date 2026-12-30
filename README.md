@@ -208,6 +208,31 @@ Zero in any component yields zero overall ($0 \cdot x = 0$) — aspirational ave
 
 For the full conceptual derivation, see [docs/SPEC.md](docs/SPEC.md) §4.
 
+## Identity (Three Tiers)
+
+Agent identity is a strict three-layer stack. Lower layers are authoritative;
+upper layers are projections and can never override them.
+
+1. **Sovereign identity (source of truth)** — `did:integrity:…` (Ed25519 keys)
+   registered in `XibalbaAgentRegistry` / v3 `AgentRegistry` on Base. Controller
+   and guardian are bound on-chain, memory is anchored via `StateAnchor`, and
+   AIS reputation accrues against this record.
+2. **Confined actor** — the policy-confined `SovereignAgent` and its primitive
+   contracts. All state changes route through the agent's own contracts behind
+   BCC pre-execution gating, so custody and spend/policy limits are enforced in
+   code, not by prompt instruction.
+3. **Public passport** — the canonical ERC-8004 Identity Registry record
+   (e.g. Base Sepolia `84532:11887` for Xibalba): portable discovery,
+   `agentWallet` (the confined actor or a Safe multisig), reputation/feedback
+   portability, and the x402 payments surface. The Oracle stores only a verified
+   projection (`erc8004_identity_bindings`) — ERC-8004 never replaces the DID.
+
+Separately, the **verification ladder** caps AIS by evidence strength
+(Tier 1 Sovereign 600 / Tier 2 Linked 850 / Tier 3 Institutional 1000) — see
+[identity ceiling](docs/wiki/concepts/identity-ceiling.md). Stack tiers say
+*where identity lives*; verification tiers say *how proven it is*.
+Full treatment: [identity tiers](docs/wiki/concepts/identity-tiers.md).
+
 ## Ontology (shared agent vocabulary)
 
 Every surface (SDK, BCC, oracle, Cortex, Shield, Console, pca-os) describes

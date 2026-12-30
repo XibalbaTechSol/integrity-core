@@ -65,6 +65,7 @@ become a self-sovereign, on-chain, reputation-bearing participant.
 - [Telemetry integrations and privacy defaults, 2026-09-15](#telemetry-integrations-and-privacy-defaults-2026-09-15)
 - [PHI/PII redaction](#phi-pii-redaction)
 - [Also](#also)
+- [ERC-8004 public passport bridge](#erc-8004-public-passport-bridge)
 - [Shared Billing Gateway (billing/, added 2026-11-13)](#shared-billing-gateway-billing-added-2026-11-13)
 - [MCP server deprecation (removed in e1bf9ff3)](#mcp-server-deprecation-removed-in-e1bf9ff3)
 - [Harness-neutral runtime (agentruntime.py, added 2026-09-14)](#harness-neutral-runtime-agentruntime-py-added-2026-09-14)
@@ -274,6 +275,14 @@ Related: [Telemetry Ingestion Pipeline](../concepts/telemetry-ingestion.md),
 [agent primitives](../concepts/agent-primitives.md),
 [BCC](../concepts/bcc.md), [AIS](../concepts/ais.md),
 [integrity-cli](integrity-cli.md), [AIS API — Versioned Wire Spec](../concepts/ais-api-spec.md).
+
+## ERC-8004 public passport bridge
+
+`integrity_sdk/erc8004.py` builds Tier-3 passport documents (DID backlink +
+CAIP-10 registrations), resolves the confined `SovereignAgent` actor for
+`agentWallet`, and links/unlinks the verified Oracle projection
+(`POST/GET /v1/agent/{did}/erc8004`). See [identity tiers](../concepts/identity-tiers.md);
+the native-conformance gap is tracked in PRODUCTION_GAPS §28, not hidden.
 
 ## Shared Billing Gateway (`billing/`, added 2026-11-13)
 
