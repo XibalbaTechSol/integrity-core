@@ -1,5 +1,11 @@
 # Integrity Protocol Wiki — Log
 
+## [2026-12-31] feat | MongoDB-backed BCC audit spool for ephemeral hosts
+
+- `bcc_middleware`'s audit spool gains a `mongodb` backend (`BCC_SPOOL_BACKEND=mongodb`, `BCC_SPOOL_MONGODB_URI`, `BCC_SPOOL_MONGODB_DB`; integrity-core #294): identical queue semantics in Atlas collections `audit_spool`/`delivery_receipts`/`spool_metrics` — enqueue only after a failed Oracle POST, bounded retry cycle with capped exponential backoff, drop-newest cap with `dropped_total` counter, delivery receipts with Oracle ack + payload sha256. SQLite remains the default backend for local/dev; startup fails fast if `mongodb` is selected without a URI.
+- Rationale: Render free-tier services have an ephemeral filesystem (wiped on spin-down/restart/redeploy, no persistent disks on free), which voided the SQLite spool's durability guarantee exactly where BCC is deployed. The live BCC service now runs the MongoDB backend — collections currently in the `super_cortex` database because the deployed Atlas user is scoped to it; a dedicated `bcc_audit` database/user is a follow-up. Verified live 2026-12-31: a probe spool row survived a service restart and was attempted by the retry loop from MongoDB.
+- Gate state (nonces, circuit breaker, token budget) remains in-memory by design; only the audit spool needed durability. See `entities/bcc_middleware.md` and `docs/operations/oracle-on-render-free.md` (persistence section).
+
 ## [2026-11-20] update | Normative SPEC v1.0, 3-Tier Identity Topology, SovereignAgent Wallet Stack, and Specification PDF
 
 - Upgraded normative specification (`docs/SPEC.md`) to **v1.0.0** (November 2026), incorporating the closed-loop dynamical systems formulation ($\dot{x}(t) = Ax(t) + Bu(t) + w(t)$, post-state invariance gate $V(a,x,C)$, AIS reward shaping $R_{\text{total}} = R_{\text{task}} + \lambda \cdot \text{AIS}$).

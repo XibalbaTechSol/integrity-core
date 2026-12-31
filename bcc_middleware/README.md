@@ -284,7 +284,11 @@ everywhere in code comments; summarized here:
     the current single-replica dev/demo topology. A multi-replica
     production deployment should move both to Redis (already present in
     the broader docker-compose topology for `integrity-oracle`) so state is
-    shared across replicas.
+    shared across replicas. The audit-report spool is the deliberate
+    exception: it can run on MongoDB Atlas (`BCC_SPOOL_BACKEND=mongodb`,
+    integrity-core #294) so undelivered reports survive ephemeral-container
+    hosts (Render free wipes the local filesystem on spin-down/restart);
+    the SQLite default is only durable on a persistent filesystem.
 
 11. **Clinical allowlist. ✅ NOW DATA-DRIVEN.** `policies/bcc.rego`'s
     `authorized_clinical_agents` is the UNION of a small static demo set and a

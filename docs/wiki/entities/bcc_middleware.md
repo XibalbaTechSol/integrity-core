@@ -101,7 +101,11 @@ lifespan now drains in-flight audit-report tasks during shutdown, with a bounded
 remains stuck. This closes shutdown cancellation loss, but does not claim delivery
 guarantees: an oracle outage can still lose a report because no local durable spool or
 retry queue exists in the request task itself; failed reports now enter the package's
-durable SQLite spool and are retried by its separate periodic worker.
+audit spool and are retried by its separate periodic worker. The spool backend is
+SQLite by default (durable across process restarts on a persistent filesystem) or
+MongoDB Atlas (`BCC_SPOOL_BACKEND=mongodb`, integrity-core #294) — the deployed
+Render free-tier service uses MongoDB, because Render wipes the local filesystem on
+every spin-down/restart/redeploy, which would void a file-based spool's guarantee.
 Merkle anchoring also has a periodic worker: full batches still flush immediately, while
 non-empty partial batches flush every `BCC_MERKLE_ANCHOR_INTERVAL_SECONDS` (default
 300 seconds). Request, timer, and manual cycles are single-flight, and lifespan teardown

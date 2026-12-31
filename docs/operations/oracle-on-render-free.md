@@ -1,6 +1,6 @@
 # Oracle on Render (free) + Supabase Postgres
 
-Status: **prepared, not deployed.** Nothing here has touched Render or the Supabase project.
+Status: **Deployed** (2026-11-06 first cutover; full stack re-deployed all-free on a new Render workspace 2026-12-30 — see Cutover log). This runbook remains the migration/ops record.
 Files: `integrity-oracle/Dockerfile.render`, `deploy/render/oracle.render.yaml`,
 `deploy/render/supabase_timescale_shim.sql`, `deploy/render/apply_migrations_supabase.sh`.
 
@@ -17,6 +17,25 @@ Files: `integrity-oracle/Dockerfile.render`, `deploy/render/oracle.render.yaml`,
 Consequences to accept before switching: a sleeping Oracle delays the first telemetry flush
 (Shield and the SDK re-queue on failure, so nothing is lost, only late), and a Rust cold start
 plus Supabase pooler connect can exceed short client timeouts.
+
+## Render-session persistence (verified 2026-12-31)
+
+Free web services have an ephemeral filesystem: **any local file is lost on spin-down
+(15 min idle), restart, or redeploy**, and free plans cannot attach persistent disks.
+Durable state must therefore live in external databases, which is how the deployed
+stack is wired:
+
+- **Oracle / UserAPI:** Supabase Postgres (external; survives every Render session).
+  The Render Key Value instance is cache-only (free, persistence off) — only the
+  rate-limit counter lives there and it safely rebuilds.
+- **BCC:** gate state (nonces, circuit breaker, token budget) is in-memory by design
+  and resets on restart. The audit-report spool — the one piece that must not be
+  lost — runs on MongoDB Atlas (`BCC_SPOOL_BACKEND=mongodb`, integrity-core #294;
+  collections `audit_spool`/`delivery_receipts`/`spool_metrics`). Deployed interim
+  location: the `super_cortex` database, because the deployed Atlas user is scoped
+  to it; a dedicated `bcc_audit` database/user is a follow-up. The SQLite spool
+  backend remains the default for local/dev only.
+- **OPA:** policies are baked into the image from git; no runtime state.
 
 ## Migration approach (why not just run the Oracle's own migrator)
 
@@ -97,6 +116,13 @@ curl -fsS localhost:9090/healthz
   copy telemetry rows with `nonce > <Render last_nonce>` so nonce order does not gap.
 - Verified in situ: `/v1/agent/<id>`, `/ais`, `/telemetry`, `/telemetry/volume` (exercises the
   `time_bucket` shim) all 200 on the Render Oracle.
+- 2026-12-30/31: full stack transferred to a new Render workspace (all-free, auto-deploy
+  on commit): Oracle `integrity-oracle-7klo.onrender.com`, BCC
+  `bcc-middleware-nb45.onrender.com`, UserAPI `integrity-userapi-test-qdaz.onrender.com`,
+  Console `integrity-console-test-d8q0.onrender.com`, OPA
+  `integrity-opa-priv-x035.onrender.com`, Key Value `red-dcq9n3tg1s2s73fl6e20`. Shield
+  and Cortex followed on 2026-12-31 (see their repos). Old-workspace copies left
+  suspended as rollback. Render-session persistence wired the same day (see above).
 
 ## Outage 2026-11-07 → 2026-11-12: suspended Key Value
 
