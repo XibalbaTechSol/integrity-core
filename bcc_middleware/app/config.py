@@ -354,6 +354,15 @@ class Settings:
     # counted (spool_metrics.dropped_total) -- rows already queued are never
     # deleted. 500k is ~a day of Oracle outage at the 2026-09-26 observed rate.
     spool_max_rows: int = field(default_factory=lambda: int(os.getenv("BCC_SPOOL_MAX_ROWS", "500000")))
+    # Spool backend: "sqlite" (default) is one local file -- durable across process
+    # restarts on a normal host, but ephemeral on container platforms whose
+    # filesystem is wiped on spin-down/restart/redeploy (Render free tier).
+    # "mongodb" stores the same queue in MongoDB Atlas, which survives host loss.
+    spool_backend: str = field(
+        default_factory=lambda: os.getenv("BCC_SPOOL_BACKEND", "sqlite").strip().lower()
+    )
+    spool_mongodb_uri: str = field(default_factory=lambda: os.getenv("BCC_SPOOL_MONGODB_URI", ""))
+    spool_mongodb_db: str = field(default_factory=lambda: os.getenv("BCC_SPOOL_MONGODB_DB", "bcc_audit"))
 
     @property
     def pack_is_decider(self) -> bool:
@@ -384,6 +393,10 @@ class Settings:
             )
         if self.policy_engine not in ("rego", "pack", "wasm"):
             raise ValueError(f"BCC_POLICY_ENGINE must be 'rego', 'pack' or 'wasm', got {self.policy_engine!r}")
+        if self.spool_backend not in ("sqlite", "mongodb"):
+            raise ValueError(f"BCC_SPOOL_BACKEND must be 'sqlite' or 'mongodb', got {self.spool_backend!r}")
+        if self.spool_backend == "mongodb" and not self.spool_mongodb_uri.strip():
+            raise ValueError("BCC_SPOOL_MONGODB_URI is required when BCC_SPOOL_BACKEND=mongodb")
         if self.ais_zone_mode not in ais_zone.MODES:
             raise ValueError(f"BCC_AIS_ZONE_MODE must be one of {', '.join(ais_zone.MODES)}, got {self.ais_zone_mode!r}")
         if self.ais_zone_unavailable not in ais_zone.UNAVAILABLE_POSTURES:
